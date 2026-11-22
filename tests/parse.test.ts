@@ -1,0 +1,81 @@
+import { describe, expect, test } from 'claude-code/testing'
+
+import { parse, parseInline } from '../src/parse'
+
+describe('parse', () => {
+  test('text without tags stays one markdown block', async () => {
+    const text = '# Title\n\nSome **bold** text.\n\n- a\n- b'
+    expect(parse(text)).toEqual([{ kind: 'markdown', text }])
+  })
+
+  test('a paragraph with an inline tag is split out', async () => {
+    const blocks = parse('Intro.\n\nThe fix is {yellow|restart it}.\n\nOutro.')
+    expect(blocks.map(b => b.kind)).toEqual(['markdown', 'paragraph', 'markdown'])
+  })
+
+  test('an unknown color name is not a tag', async () => {
+    expect(parse('A {foo|bar} and {a|b}.')).toEqual([{ kind: 'markdown', text: 'A {foo|bar} and {a|b}.' }])
+  })
+
+  test('tags in fences and inline code are left alone', async () => {
+    const text = '```\n{red|x}\n::: red\n```\n\nUse `{red|x}` literally.'
+    expect(parse(text)).toEqual([{ kind: 'markdown', text }])
+  })
+
+  test('a section holds its parsed content', async () => {
+    const blocks = parse('::: red\nDanger {yellow|here}.\n:::\n\nAfter.')
+    expect(blocks).toEqual([
+      {
+        kind: 'section',
+        color: 'red',
+        blocks: [{ kind: 'paragraph', lines: [{ prefix: '', isHeading: false, spans: [
+          { text: 'Danger ' },
+          { color: 'yellow', text: 'here' },
+          { text: '.' },
+        ] }] }],
+      },
+      { kind: 'markdown', text: 'After.' },
+    ])
+  })
+
+  test('an unclosed section runs to the end (streaming)', async () => {
+    const blocks = parse('::: teal\nstill coming')
+    expect(blocks).toEqual([{ kind: 'section', color: 'teal', blocks: [{ kind: 'markdown', text: 'still coming' }] }])
+  })
+
+  test('list items keep their marker', async () => {
+    const blocks = parse('- one {green|done}\n- two')
+    expect(blocks[0]).toEqual({
+      kind: 'paragraph',
+      lines: [
+        { prefix: '- ', isHeading: false, spans: [{ text: 'one ' }, { color: 'green', text: 'done' }] },
+        { prefix: '- ', isHeading: false, spans: [{ text: 'two' }] },
+      ],
+    })
+  })
+})
+
+describe('parseInline', () => {
+  test('markdown inside a tag keeps the color', async () => {
+    expect(parseInline('{red|**do not** run `rm`}')).toEqual([
+      { color: 'red', bold: true, text: 'do not' },
+      { color: 'red', text: ' run ' },
+      { color: 'red', code: true, text: 'rm' },
+    ])
+  })
+
+  test('snake_case is not italic', async () => {
+    expect(parseInline('my_var_name')).toEqual([{ text: 'my_var_name' }])
+  })
+
+  test('links keep their address', async () => {
+    expect(parseInline('see [docs](https://x.y)')).toEqual([
+      { text: 'see ' },
+      { href: 'https://x.y', text: 'docs' },
+    ])
+  })
+
+  test('an unclosed tag stays literal', async () => {
+    expect(parseInline('{blue|half')).toEqual([{ text: '{blue|half' }])
+  })
+})

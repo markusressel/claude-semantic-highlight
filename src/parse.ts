@@ -1,0 +1,266 @@
+// Parses the highlight syntax out of a reply's markdown.
+//
+// Syntax (only these two forms, and only with a palette color name):
+//   inline:  {yellow|the key point}
+//   block:   a line `::: teal`, the section's markdown, a line `:::`
+//
+// Anything else stays plain markdown. Tags inside fenced code blocks and
+// inline code spans are left alone. An unclosed block runs to the end of the
+// text, so a reply still streaming in keeps a stable shape.
+
+import { type ColorName, isColorName } from './palette'
+
+export type Block =
+  /** Markdown without any tags: drawn by the native renderer. */
+  | { kind: 'markdown'; text: string }
+  /** A paragraph with inline tags: drawn by us, line by line. */
+  | { kind: 'paragraph'; lines: Line[] }
+  /** A colored section: its content parsed again. */
+  | { kind: 'section'; color: ColorName; blocks: Block[] }
+
+export type Line = {
+  /** List marker or quote prefix kept as written, e.g. `- `, `1. `, `> `. */
+  prefix: string
+  /** A heading line: drawn bold. */
+  isHeading: boolean
+  spans: Span[]
+}
+
+export type Span = {
+  text: string
+  color?: ColorName
+  bold?: boolean
+  italic?: boolean
+  code?: boolean
+  href?: string
+}
+
+const FENCE = /^\s{0,3}(`{3,}|~{3,})/
+const SECTION_OPEN = /^\s{0,3}:::\s*([a-z]+)\s*$/
+const SECTION_CLOSE = /^\s{0,3}:::\s*$/
+const INLINE_TAG = /\{([a-z]+)\|/g
+
+/** Whether the text holds any tag this parser would draw. */
+export function hasTags(text: string): boolean {
+  return parse(text).some(b => b.kind !== 'markdown')
+}
+
+export function parse(text: string): Block[] {
+  const lines = text.split('\n')
+  const blocks: Block[] = []
+  let markdown: string[] = []
+  let paragraph: string[] = []
+  let fence: string | null = null
+
+  const flushMarkdown = () => {
+    if (markdown.length > 0) {
+      const joined = markdown.join('\n').replace(/^\n+|\n+$/g, '')
+      if (joined.length > 0) blocks.push({ kind: 'markdown', text: joined })
+      markdown = []
+    }
+  }
+
+  const flushParagraph = () => {
+    if (paragraph.length === 0) return
+    if (paragraph.some(hasInlineTag)) {
+      flushMarkdown()
+      blocks.push({ kind: 'paragraph', lines: paragraph.map(parseLine) })
+    } else {
+      markdown.push(...paragraph)
+    }
+    paragraph = []
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+
+    if (fence !== null) {
+      markdown.push(line)
+      if (line.trim().startsWith(fence)) fence = null
+      continue
+    }
+
+    const fenceMatch = FENCE.exec(line)
+    if (fenceMatch) {
+      flushParagraph()
+      fence = fenceMatch[1]!
+      markdown.push(line)
+      continue
+    }
+
+    const open = SECTION_OPEN.exec(line)
+    if (open && isColorName(open[1]!)) {
+      flushParagraph()
+      flushMarkdown()
+      const end = findSectionEnd(lines, i + 1)
+      const inner = lines.slice(i + 1, end).join('\n')
+      blocks.push({ kind: 'section', color: open[1], blocks: parse(inner) })
+      i = end
+      continue
+    }
+
+    if (line.trim() === '') {
+      flushParagraph()
+      markdown.push(line)
+      continue
+    }
+
+    paragraph.push(line)
+  }
+
+  flushParagraph()
+  flushMarkdown()
+  return blocks
+}
+
+/** The index of the closing `:::` line, or the end of the text. */
+function findSectionEnd(lines: string[], from: number): number {
+  let fence: string | null = null
+  for (let i = from; i < lines.length; i++) {
+    const line = lines[i]!
+    if (fence !== null) {
+      if (line.trim().startsWith(fence)) fence = null
+      continue
+    }
+    const fenceMatch = FENCE.exec(line)
+    if (fenceMatch) {
+      fence = fenceMatch[1]!
+      continue
+    }
+    if (SECTION_CLOSE.test(line)) return i
+  }
+  return lines.length
+}
+
+function hasInlineTag(line: string): boolean {
+  const outsideCode = line.replace(/`[^`]*`/g, '')
+  for (const m of outsideCode.matchAll(INLINE_TAG)) {
+    if (isColorName(m[1]!) && outsideCode.indexOf('}', m.index) !== -1) return true
+  }
+  return false
+}
+
+const LINE_PREFIX = /^(\s*(?:[-*+]|\d+[.)])\s+|\s*>\s?)/
+const HEADING = /^\s{0,3}#{1,6}\s+/
+
+export function parseLine(line: string): Line {
+  const heading = HEADING.exec(line)
+  if (heading) {
+    return { prefix: '', isHeading: true, spans: parseInline(line.slice(heading[0].length)) }
+  }
+  const prefix = LINE_PREFIX.exec(line)?.[0] ?? ''
+  return { prefix, isHeading: false, spans: parseInline(line.slice(prefix.length)) }
+}
+
+type Style = Omit<Span, 'text'>
+
+/**
+ * Inline markdown, enough for a tagged paragraph: `code`, **bold**,
+ * *italic* / _italic_, [links](url) and {color|tags}. Unmatched markers stay
+ * literal text.
+ */
+export function parseInline(text: string, style: Style = {}): Span[] {
+  const spans: Span[] = []
+  let plain = ''
+  let i = 0
+
+  const push = (span: Span) => {
+    if (plain) spans.push({ ...style, text: plain })
+    plain = ''
+    spans.push(span)
+  }
+
+  while (i < text.length) {
+    const rest = text.slice(i)
+
+    // `code`: content taken literally
+    if (rest[0] === '`') {
+      const end = text.indexOf('`', i + 1)
+      if (end !== -1) {
+        push({ ...style, code: true, text: text.slice(i + 1, end) })
+        i = end + 1
+        continue
+      }
+    }
+
+    // {color|...}
+    const tag = /^\{([a-z]+)\|/.exec(rest)
+    if (tag && isColorName(tag[1]!)) {
+      const close = findClose(text, i + tag[0].length, '}')
+      if (close !== -1) {
+        const inner = text.slice(i + tag[0].length, close)
+        if (plain) spans.push({ ...style, text: plain })
+        plain = ''
+        spans.push(...parseInline(inner, { ...style, color: tag[1] }))
+        i = close + 1
+        continue
+      }
+    }
+
+    // **bold** / __bold__
+    const strong = /^(\*\*|__)/.exec(rest)
+    if (strong) {
+      const close = text.indexOf(strong[1]!, i + 2)
+      if (close > i + 2) {
+        if (plain) spans.push({ ...style, text: plain })
+        plain = ''
+        spans.push(...parseInline(text.slice(i + 2, close), { ...style, bold: true }))
+        i = close + 2
+        continue
+      }
+    }
+
+    // *italic* / _italic_ (an underscore only at a word boundary)
+    if ((rest[0] === '*' || rest[0] === '_') && rest[1] !== ' ' && rest[1] !== undefined) {
+      const marker = rest[0]
+      const prevIsWord = i > 0 && /\w/.test(text[i - 1]!)
+      if (marker === '*' || !prevIsWord) {
+        const close = text.indexOf(marker, i + 1)
+        if (close > i + 1 && text[close - 1] !== ' ') {
+          if (plain) spans.push({ ...style, text: plain })
+          plain = ''
+          spans.push(...parseInline(text.slice(i + 1, close), { ...style, italic: true }))
+          i = close + 1
+          continue
+        }
+      }
+    }
+
+    // [label](href)
+    const link = /^\[([^\]]+)\]\(([^)\s]+)\)/.exec(rest)
+    if (link) {
+      if (plain) spans.push({ ...style, text: plain })
+      plain = ''
+      spans.push(...parseInline(link[1]!, { ...style, href: link[2]! }))
+      i += link[0].length
+      continue
+    }
+
+    plain += rest[0]
+    i++
+  }
+
+  if (plain) spans.push({ ...style, text: plain })
+  return spans
+}
+
+/** The index of `close` that ends a tag opened before `from`, skipping nested tags and code. */
+function findClose(text: string, from: number, close: string): number {
+  let depth = 0
+  for (let i = from; i < text.length; i++) {
+    const c = text[i]
+    if (c === '`') {
+      const end = text.indexOf('`', i + 1)
+      if (end !== -1) {
+        i = end
+        continue
+      }
+    }
+    if (c === '{') depth++
+    else if (c === close) {
+      if (depth === 0) return i
+      depth--
+    }
+  }
+  return -1
+}
