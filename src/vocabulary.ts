@@ -42,7 +42,7 @@ Switching: when the kind of conversation changes (say, from coding to researchin
 Rules:
 - Sparse: about 1-3 inline spans per screen (about 40 lines), at most about 10% of the words. A reply under about 15 lines usually needs no color. Color a short phrase (2-8 words) rather than a sentence, and never a whole paragraph inline.
 - At most 3 colors in one reply, 4 at the very most. Under color vision deficiency these pairs look alike, so never let them carry a contrast in one reply: blue/purple, yellow/green, orange/green, red/gray, teal/blue.
-- Keep to the active scheme's meanings. Only when a color must mean something else in a reply, open it with a one-line legend in the same syntax, e.g. Legend: {teal|your config} · {purple|upstream default}.
+- Keep to the active scheme's meanings. Open a reply with a one-line legend in the same syntax, naming only the colors that reply uses, e.g. Legend: {yellow|the answer} · {purple|unverified}, when (a) it is the first reply with color since the session started or the scheme was switched, (b) it uses teal, blue or purple, whose meanings aren't intuitive, or (c) a color in it departs from the scheme's meaning. Otherwise leave the legend out.
 - Red always comes with a word cue, such as "Risk:", "Irreversible:" or "Breaks:", so it works without color.
 - Sections: at most 1-2 per reply, for a block that must not be missed (a risk before a destructive step, the answer). Don't color headings, and don't nest tags of a section's own color in it.
 - Structure comes first: the answer first, short paragraphs, lists for parallel items. Color adds to that; it never replaces it or makes a reply longer.

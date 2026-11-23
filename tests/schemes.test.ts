@@ -81,6 +81,13 @@ describe('buildVocabulary', () => {
     expect(text).toContain(paths.project)
   })
 
+  test('asks for a legend on the first colored reply, for teal, blue and purple, and for departures', async () => {
+    const text = buildVocabulary({ config: BUILTIN_CONFIG, tool: 't', paths })
+    expect(text).toContain('(a) it is the first reply with color since the session started or the scheme was switched')
+    expect(text).toContain('(b) it uses teal, blue or purple')
+    expect(text).toContain("(c) a color in it departs from the scheme's meaning")
+  })
+
   test('follows the config', async () => {
     const { config } = mergeConfig(BUILTIN_CONFIG, [
       { path: 'p', data: { defaultScheme: 'research', schemes: { coding: { colors: { teal: 'your config' } } } } },

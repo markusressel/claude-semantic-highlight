@@ -113,3 +113,11 @@ test('the renderer draws the configured palette', async ($, on) => {
   expect((await ui.find({ type: 'Text', text: /^restart it$/ }))?.props.color).toBe('#123456')
   await ui.unmount()
 })
+
+test('palette overrides apply from session start, before any request', async ($, on) => {
+  engine(on, { [PROJECT]: JSON.stringify({ palette: { red: '#654321' } }) })
+  await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
+  const ui = await $.ui.mount(message('Risk: {red|drops the table}.'))
+  expect((await ui.find({ type: 'Text', text: /^drops the table$/ }))?.props.color).toBe('#654321')
+  await ui.unmount()
+})
