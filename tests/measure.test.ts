@@ -45,10 +45,12 @@ describe('measure', () => {
       spans: 8,
       colors: ['yellow', 'blue'],
       longest: 23,
-      longestYellow: 23,
+      longestAnswer: 23,
       longestOther: 2,
-      yellowSentences: 1,
+      answerSentences: 1,
       sentenceSpans: 0,
+      invalidTags: [],
+      unknownTags: [],
       words: 69,
       coloredWords: 37,
       coloredHeadings: 1,
@@ -78,7 +80,7 @@ describe('limitsBroken', () => {
       'a span of 23 words (at most 8)',
       '1 colored heading(s)',
     ])
-    expect(limitsBroken(OVERUSED, 'rich')).toEqual(['a yellow span of 23 words (at most 20)', '1 colored heading(s)'])
+    expect(limitsBroken(OVERUSED, 'rich')).toEqual(['an answer of 23 words (at most 20)', '1 colored heading(s)'])
   })
 
   test('the share of colored words is checked from 80 words on', async () => {
@@ -114,29 +116,29 @@ describe('limitsBroken', () => {
   test('the vocabulary states the numbers in LIMITS', async () => {
     const at = (density: string) =>
       buildVocabulary({ config: mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { density } }]).config, tool: 't', paths: { user: 'u', project: 'p' } })
-    expect(at('sparse')).toContain(`At most ${LIMITS.sparse.spans} inline spans in one reply`)
-    expect(at('sparse')).toContain(`at most ${LIMITS.sparse.colors} colors`)
+    expect(at('sparse')).toContain(`At most ${LIMITS.sparse.spans} inline tags in one reply`)
+    expect(at('sparse')).toContain(`at most ${LIMITS.sparse.colors} different tags`)
     expect(at('sparse')).toContain(`2-${LIMITS.sparse.words} words`)
-    expect(at('normal')).toContain(`at most ${LIMITS.normal.colors} colors in one reply`)
-    expect(at('rich')).toContain(`At most ${LIMITS.rich.colors} colors in one reply.`)
+    expect(at('normal')).toContain(`at most ${LIMITS.normal.colors} different tags in one reply`)
+    expect(at('rich')).toContain(`At most ${LIMITS.rich.colors} different tags in one reply.`)
     for (const density of ['normal', 'rich'] as const) {
       expect(at(density)).toContain(`a key phrase of at most ${LIMITS[density].words} words, never a whole sentence`)
-      expect(at(density)).toContain(`at most one sentence (about ${LIMITS[density].yellowWords} words), never a paragraph`)
+      expect(at(density)).toContain(`at most one sentence (about ${LIMITS[density].answerWords} words), never a paragraph`)
     }
   })
 
   // From a live reply (Sonnet 5.5, explain scheme, 2026-11-23).
   const OPENING = '{yellow|TCP congestion control stops a sender from overloading the network. The sender keeps a congestion window (cwnd) and infers congestion from loss or delay. It grows cwnd while things look fine and shrinks it when they do not.}'
 
-  test('yellow marks at most one sentence, never a paragraph', async () => {
-    expect(limitsBroken(OPENING, 'normal')).toEqual(['a yellow span of 38 words (at most 20)', 'a yellow span of 3 sentences (at most 1)'])
+  test('an answer is at most one sentence, never a paragraph', async () => {
+    expect(limitsBroken(OPENING, 'normal')).toEqual(['an answer of 38 words (at most 20)', 'an answer of 3 sentences (at most 1)'])
     expect(limitsBroken('{yellow|The sender keeps a congestion window.} It grows it while no loss is seen.', 'normal')).toEqual([])
     expect(limitsBroken('{yellow|CUBIC grows by a cubic function of time. Reno grows linearly.}', 'rich')).toEqual([
-      'a yellow span of 2 sentences (at most 1)',
+      'an answer of 2 sentences (at most 1)',
     ])
   })
 
-  test('role colors mark a label or key phrase, not the sentence', async () => {
+  test('scheme roles mark a label or key phrase, not the sentence', async () => {
     const live = [
       '{purple|Simplification: average rate ≈ cwnd / RTT.} Real rate is bursty.',
       '- {green|Result: cwnd doubles every RTT.} Exponential growth.',
@@ -146,7 +148,7 @@ describe('limitsBroken', () => {
     ].join('\n\n')
     expect(limitsBroken(live, 'normal')).toEqual([
       'a span of 15 words (at most 6)',
-      '5 whole sentence(s) in a color other than yellow or gray',
+      '5 whole sentence(s) in a tag other than answer or skip',
     ])
     const fixed = [
       '{purple|Simplification:} average rate ≈ cwnd / RTT. Real rate is bursty.',
@@ -156,5 +158,27 @@ describe('limitsBroken', () => {
       '{gray|The name is historical: it is slow only compared to sending a full window at once.}',
     ].join('\n\n')
     expect(limitsBroken(fixed, 'normal')).toEqual([])
+  })
+
+  test('the same replies with role names measure the same', async () => {
+    const explain = mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { defaultScheme: 'explain' } }]).config
+    const live = '{answer|TCP congestion control stops a sender from overloading the network. The sender keeps a congestion window.}\n\n- {rule|Rule of thumb: dupACKs mean mild congestion.} Packets still flow.'
+    expect(limitsBroken(live, 'normal', explain)).toEqual([
+      'a span of 7 words (at most 6)',
+      'an answer of 2 sentences (at most 1)',
+      '1 whole sentence(s) in a tag other than answer or skip',
+    ])
+    expect(limitsBroken('{answer|Restart it.} Then {rule|Rule of thumb:} check the log.', 'normal', explain)).toEqual([])
+  })
+
+  test('tags outside the scheme are drawn plain and reported', async () => {
+    const m = measure('{answer|Restart it}, see {rule|the rule}, {a|Reno} and {foo|bar}.')
+    expect(m.invalidTags).toEqual(['rule'])
+    expect(m.unknownTags).toEqual(['foo'])
+    expect(m.spans).toBe(2)
+    expect(limitsBroken('{answer|Restart it}, see {rule|the rule} and {foo|bar}.', 'normal')).toEqual([
+      'not in the scheme, drawn plain: rule',
+      'unknown tags: foo',
+    ])
   })
 })

@@ -3,19 +3,20 @@
 // measuring real replies later (docs/DESIGN.md, "Token cost and overuse").
 
 import type { ColorName } from './palette'
-import { type Block, type Line, parse, stripInlineTags } from './parse'
-import type { Density } from './schemes'
+import { type Block, type Line, type Resolve, parse, stripInlineTags } from './parse'
+import { BUILTIN_CONFIG, type Config, type Density, FIXED_ROLES } from './schemes'
+import { tagsFor } from './tags'
 
 export type Limits = {
   /** Inline spans in one reply; null for no count limit. */
   spans: number | null
   colors: number
-  /** Words in one span of a color other than yellow and gray: a label or a key phrase. */
+  /** Words in one span other than answer and skip: a label, a name or a key phrase. */
   words: number
-  /** Words in one yellow span: a phrase or at most one sentence. */
-  yellowWords: number
-  /** Whether gray spans may be longer (whole sentences of skippable detail). */
-  isGrayLong: boolean
+  /** Words in one answer span: a phrase or at most one sentence. */
+  answerWords: number
+  /** Whether skip spans may be longer (whole sentences of skippable detail). */
+  isSkipLong: boolean
   /** The share of the reply's words inside inline spans. */
   share: number
 }
@@ -23,9 +24,9 @@ export type Limits = {
 // `sparse` is the research's budget (docs/RESEARCH.md, "How much"). `normal`
 // and `rich` are judgment calls for a reader who wants more color.
 export const LIMITS: Record<Density, Limits> = {
-  sparse: { spans: 5, colors: 3, words: 8, yellowWords: 8, isGrayLong: false, share: 0.1 },
-  normal: { spans: null, colors: 5, words: 6, yellowWords: 20, isGrayLong: true, share: 0.3 },
-  rich: { spans: null, colors: 7, words: 6, yellowWords: 20, isGrayLong: true, share: 0.6 },
+  sparse: { spans: 5, colors: 3, words: 8, answerWords: 8, isSkipLong: false, share: 0.1 },
+  normal: { spans: null, colors: 5, words: 6, answerWords: 20, isSkipLong: true, share: 0.3 },
+  rich: { spans: null, colors: 7, words: 6, answerWords: 20, isSkipLong: true, share: 0.6 },
 }
 
 /** The share of colored words is checked only in replies with at least this many words. */
@@ -43,14 +44,18 @@ export type Measure = {
   colors: ColorName[]
   /** Words in the longest inline tag. */
   longest: number
-  /** Words in the longest yellow tag. */
-  longestYellow: number
-  /** Words in the longest tag that is neither yellow nor gray. */
+  /** Words in the longest answer tag. */
+  longestAnswer: number
+  /** Words in the longest tag that is neither answer nor skip. */
   longestOther: number
-  /** The most sentences in one yellow tag. */
-  yellowSentences: number
-  /** Tags other than yellow and gray that hold a whole sentence (end in . ! or ?). */
+  /** The most sentences in one answer tag. */
+  answerSentences: number
+  /** Tags other than answer and skip that hold a whole sentence (end in . ! or ?). */
   sentenceSpans: number
+  /** Names used as tags that are drawn plain: another scheme's roles, a slot without a color. */
+  invalidTags: string[]
+  /** Names in tag form that are no tag at all. */
+  unknownTags: string[]
   /** Words outside code blocks and legend lines, tags removed. */
   words: number
   /** Words inside inline tags. */
@@ -63,16 +68,20 @@ export type Measure = {
   lines: number
 }
 
-export function measure(text: string): Measure {
-  const { lines, words } = countText(text)
+/** Measures a reply as drawn under one scheme of the config (default: the built-ins' default). */
+export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = config.defaultScheme): Measure {
+  const tags = tagsFor(text, config, scheme)
+  const { lines, words } = countText(text, tags.resolve)
   const result: Measure = {
     spans: 0,
     colors: [],
     longest: 0,
-    longestYellow: 0,
+    longestAnswer: 0,
     longestOther: 0,
-    yellowSentences: 0,
+    answerSentences: 0,
     sentenceSpans: 0,
+    invalidTags: tags.invalid,
+    unknownTags: tags.unknown,
     words,
     coloredWords: 0,
     coloredHeadings: 0,
@@ -92,10 +101,10 @@ export function measure(text: string): Measure {
       result.spans++
       result.coloredWords += count
       result.longest = Math.max(result.longest, count)
-      if (run.color === 'yellow') {
-        result.longestYellow = Math.max(result.longestYellow, count)
-        result.yellowSentences = Math.max(result.yellowSentences, sentenceCount(run.text))
-      } else if (run.color !== 'gray') {
+      if (run.color === FIXED_ROLES.answer.color) {
+        result.longestAnswer = Math.max(result.longestAnswer, count)
+        result.answerSentences = Math.max(result.answerSentences, sentenceCount(run.text))
+      } else if (run.color !== FIXED_ROLES.skip.color) {
         result.longestOther = Math.max(result.longestOther, count)
         if (count >= 3 && /[.!?]["')\]]?\s*$/.test(run.text)) result.sentenceSpans++
       }
@@ -124,7 +133,7 @@ export function measure(text: string): Measure {
     }
   }
 
-  visit(parse(text))
+  visit(parse(text, { resolve: tags.resolve }))
   result.colors = [...colors]
   return result
 }
@@ -139,7 +148,7 @@ function wordCount(text: string): number {
 }
 
 /** Non-blank lines and words outside code blocks; tags and section fences don't count. */
-function countText(text: string): { lines: number; words: number } {
+function countText(text: string, resolve: Resolve): { lines: number; words: number } {
   let fence: string | null = null
   let lines = 0
   let words = 0
@@ -151,15 +160,15 @@ function countText(text: string): { lines: number; words: number } {
       fence = marker
     } else if (line.trim() !== '' && !/^\s{0,3}:::/.test(line)) {
       lines++
-      if (!LEGEND.test(line)) words += wordCount(stripInlineTags(line))
+      if (!LEGEND.test(line)) words += wordCount(stripInlineTags(line, resolve))
     }
   }
   return { lines, words }
 }
 
 /** The rules a reply breaks at a density, the minimum and the limits, one line each; empty when it keeps them. */
-export function limitsBroken(text: string, density: Density): string[] {
-  const m = measure(text)
+export function limitsBroken(text: string, density: Density, config: Config = BUILTIN_CONFIG, scheme?: string): string[] {
+  const m = measure(text, config, scheme ?? config.defaultScheme)
   const limits = LIMITS[density]
   const broken: string[] = []
   if (m.lines > MINIMUM_LINES && m.spans + m.sections === 0) {
@@ -167,18 +176,20 @@ export function limitsBroken(text: string, density: Density): string[] {
   }
   if (limits.spans !== null && m.spans > limits.spans) broken.push(`${m.spans} spans (at most ${limits.spans})`)
   if (m.colors.length > limits.colors) broken.push(`${m.colors.length} colors (at most ${limits.colors})`)
-  if (!limits.isGrayLong && m.longest > limits.words) {
+  if (!limits.isSkipLong && m.longest > limits.words) {
     broken.push(`a span of ${m.longest} words (at most ${limits.words})`)
   } else {
-    if (m.longestYellow > limits.yellowWords) broken.push(`a yellow span of ${m.longestYellow} words (at most ${limits.yellowWords})`)
+    if (m.longestAnswer > limits.answerWords) broken.push(`an answer of ${m.longestAnswer} words (at most ${limits.answerWords})`)
     if (m.longestOther > limits.words) broken.push(`a span of ${m.longestOther} words (at most ${limits.words})`)
   }
-  if (m.yellowSentences > 1) broken.push(`a yellow span of ${m.yellowSentences} sentences (at most 1)`)
-  if (m.sentenceSpans > 0) broken.push(`${m.sentenceSpans} whole sentence(s) in a color other than yellow or gray`)
+  if (m.answerSentences > 1) broken.push(`an answer of ${m.answerSentences} sentences (at most 1)`)
+  if (m.sentenceSpans > 0) broken.push(`${m.sentenceSpans} whole sentence(s) in a tag other than answer or skip`)
   const share = m.words === 0 ? 0 : m.coloredWords / m.words
   if (m.words >= SHARE_MIN_WORDS && share > limits.share) {
     broken.push(`${Math.round(share * 100)}% of the words colored (at most ${Math.round(limits.share * 100)}%)`)
   }
   if (m.coloredHeadings > 0) broken.push(`${m.coloredHeadings} colored heading(s)`)
+  if (m.invalidTags.length > 0) broken.push(`not in the scheme, drawn plain: ${m.invalidTags.join(', ')}`)
+  if (m.unknownTags.length > 0) broken.push(`unknown tags: ${m.unknownTags.join(', ')}`)
   return broken
 }

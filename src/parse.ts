@@ -1,9 +1,11 @@
 // Parses the highlight syntax out of a reply's markdown.
 //
-// Syntax (only these two forms, and only with a palette color name):
-//   inline:  {yellow|the key point}
-//   block:   a line `::: teal`, the section's markdown, a line `:::`
+// Syntax (only these two forms, and only with a tag name the resolver knows):
+//   inline:  {answer|the key point}
+//   block:   a line `::: risk`, the section's markdown, a line `:::`
 //
+// The resolver gives each name its color (src/tags.ts), or null for a tag
+// drawn as plain text; without one, the tags are the palette's color names.
 // Anything else stays plain markdown. Tags inside fenced code blocks and
 // inline code spans are left alone. An unclosed block runs to the end of the
 // text, so a reply still streaming in keeps a stable shape.
@@ -40,6 +42,15 @@ export const SECTION_OPEN = /^\s{0,3}:::\s*([a-z]+)\s*$/
 export const SECTION_CLOSE = /^\s{0,3}:::\s*$/
 const INLINE_TAG = /\{([a-z]+)\|/g
 
+/**
+ * What a tag name draws as: a color; null for a tag drawn as plain text (one
+ * not valid in the active scheme); undefined for a name that is no tag.
+ */
+export type Resolve = (name: string) => ColorName | null | undefined
+
+/** The palette's color names, as tags of their own color. */
+export const COLOR_TAGS: Resolve = name => (isColorName(name) ? name : undefined)
+
 /** Whether the text holds any tag this parser would draw. */
 export function hasTags(text: string): boolean {
   return parse(text).some(b => b.kind !== 'markdown')
@@ -51,10 +62,13 @@ export type ParseOptions = {
    * the native renderer. Sections are kept. Default true.
    */
   inline?: boolean
+  /** The tag names and their colors. Default: the color names. */
+  resolve?: Resolve
 }
 
 export function parse(text: string, options: ParseOptions = {}): Block[] {
   const inline = options.inline ?? true
+  const resolve = options.resolve ?? COLOR_TAGS
   const lines = text.split('\n')
   const blocks: Block[] = []
   let markdown: string[] = []
@@ -72,10 +86,10 @@ export function parse(text: string, options: ParseOptions = {}): Block[] {
   const flushParagraph = () => {
     if (paragraph.length === 0) return
     if (!inline) {
-      markdown.push(...paragraph.map(stripInlineTags))
-    } else if (paragraph.some(hasInlineTag)) {
+      markdown.push(...paragraph.map(line => stripInlineTags(line, resolve)))
+    } else if (paragraph.some(line => hasInlineTag(line, resolve))) {
       flushMarkdown()
-      blocks.push({ kind: 'paragraph', lines: paragraph.map(parseLine) })
+      blocks.push({ kind: 'paragraph', lines: paragraph.map(line => parseLine(line, resolve)) })
     } else {
       markdown.push(...paragraph)
     }
@@ -100,12 +114,15 @@ export function parse(text: string, options: ParseOptions = {}): Block[] {
     }
 
     const open = SECTION_OPEN.exec(line)
-    if (open && isColorName(open[1]!)) {
+    const color = open ? resolve(open[1]!) : undefined
+    if (color !== undefined) {
       flushParagraph()
       flushMarkdown()
       const end = findSectionEnd(lines, i + 1)
-      const inner = lines.slice(i + 1, end).join('\n')
-      blocks.push({ kind: 'section', color: open[1], blocks: parse(inner, options) })
+      const inner = parse(lines.slice(i + 1, end).join('\n'), options)
+      // A section whose tag is drawn plain keeps its content, without a frame.
+      if (color === null) blocks.push(...inner)
+      else blocks.push({ kind: 'section', color, blocks: inner })
       i = end
       continue
     }
@@ -143,10 +160,10 @@ function findSectionEnd(lines: string[], from: number): number {
   return lines.length
 }
 
-function hasInlineTag(line: string): boolean {
+function hasInlineTag(line: string, resolve: Resolve): boolean {
   const outsideCode = line.replace(/`[^`]*`/g, '')
   for (const m of outsideCode.matchAll(INLINE_TAG)) {
-    if (isColorName(m[1]!) && outsideCode.indexOf('}', m.index) !== -1) return true
+    if (resolve(m[1]!) !== undefined && outsideCode.indexOf('}', m.index) !== -1) return true
   }
   return false
 }
@@ -154,13 +171,13 @@ function hasInlineTag(line: string): boolean {
 const LINE_PREFIX = /^(\s*(?:[-*+]|\d+[.)])\s+|\s*>\s?)/
 const HEADING = /^\s{0,3}#{1,6}\s+/
 
-export function parseLine(line: string): Line {
+export function parseLine(line: string, resolve: Resolve = COLOR_TAGS): Line {
   const heading = HEADING.exec(line)
   if (heading) {
-    return { prefix: '', isHeading: true, spans: parseInline(line.slice(heading[0].length)) }
+    return { prefix: '', isHeading: true, spans: parseInline(line.slice(heading[0].length), {}, resolve) }
   }
   const prefix = LINE_PREFIX.exec(line)?.[0] ?? ''
-  return { prefix, isHeading: false, spans: parseInline(line.slice(prefix.length)) }
+  return { prefix, isHeading: false, spans: parseInline(line.slice(prefix.length), {}, resolve) }
 }
 
 type Style = Omit<Span, 'text'>
@@ -170,7 +187,7 @@ type Style = Omit<Span, 'text'>
  * *italic* / _italic_, [links](url) and {color|tags}. Unmatched markers stay
  * literal text.
  */
-export function parseInline(text: string, style: Style = {}): Span[] {
+export function parseInline(text: string, style: Style = {}, resolve: Resolve = COLOR_TAGS): Span[] {
   const spans: Span[] = []
   let plain = ''
   let i = 0
@@ -194,15 +211,16 @@ export function parseInline(text: string, style: Style = {}): Span[] {
       }
     }
 
-    // {color|...}
+    // {tag|...}
     const tag = /^\{([a-z]+)\|/.exec(rest)
-    if (tag && isColorName(tag[1]!)) {
+    const color = tag ? resolve(tag[1]!) : undefined
+    if (tag && color !== undefined) {
       const close = findClose(text, i + tag[0].length, '}')
       if (close !== -1) {
         const inner = text.slice(i + tag[0].length, close)
         if (plain) spans.push({ ...style, text: plain })
         plain = ''
-        spans.push(...parseInline(inner, { ...style, color: tag[1] }))
+        spans.push(...parseInline(inner, color === null ? style : { ...style, color }, resolve))
         i = close + 1
         continue
       }
@@ -215,7 +233,7 @@ export function parseInline(text: string, style: Style = {}): Span[] {
       if (close > i + 2) {
         if (plain) spans.push({ ...style, text: plain })
         plain = ''
-        spans.push(...parseInline(text.slice(i + 2, close), { ...style, bold: true }))
+        spans.push(...parseInline(text.slice(i + 2, close), { ...style, bold: true }, resolve))
         i = close + 2
         continue
       }
@@ -230,7 +248,7 @@ export function parseInline(text: string, style: Style = {}): Span[] {
         if (close > i + 1 && text[close - 1] !== ' ') {
           if (plain) spans.push({ ...style, text: plain })
           plain = ''
-          spans.push(...parseInline(text.slice(i + 1, close), { ...style, italic: true }))
+          spans.push(...parseInline(text.slice(i + 1, close), { ...style, italic: true }, resolve))
           i = close + 1
           continue
         }
@@ -242,7 +260,7 @@ export function parseInline(text: string, style: Style = {}): Span[] {
     if (link) {
       if (plain) spans.push({ ...style, text: plain })
       plain = ''
-      spans.push(...parseInline(link[1]!, { ...style, href: link[2]! }))
+      spans.push(...parseInline(link[1]!, { ...style, href: link[2]! }, resolve))
       i += link[0].length
       continue
     }
@@ -256,15 +274,20 @@ export function parseInline(text: string, style: Style = {}): Span[] {
 }
 
 /** The line with each inline tag replaced by its content; code spans are left alone. */
-export function stripInlineTags(line: string): string {
-  return replaceInlineTags(line, (_, inner) => inner)
+export function stripInlineTags(line: string, resolve: Resolve = COLOR_TAGS): string {
+  return replaceInlineTags(line, (_, inner) => inner, resolve)
 }
 
 /**
  * The line with each inline tag replaced by `wrap(color, content)`, inner
- * tags first; code spans and unclosed or unknown tags are left alone.
+ * tags first (color null: a tag drawn plain); code spans and unclosed or
+ * unknown tags are left alone.
  */
-export function replaceInlineTags(line: string, wrap: (color: ColorName, inner: string) => string): string {
+export function replaceInlineTags(
+  line: string,
+  wrap: (color: ColorName | null, inner: string) => string,
+  resolve: Resolve = COLOR_TAGS,
+): string {
   let out = ''
   let i = 0
   while (i < line.length) {
@@ -277,10 +300,11 @@ export function replaceInlineTags(line: string, wrap: (color: ColorName, inner: 
       }
     }
     const tag = /^\{([a-z]+)\|/.exec(line.slice(i))
-    if (tag && isColorName(tag[1]!)) {
+    const color = tag ? resolve(tag[1]!) : undefined
+    if (tag && color !== undefined) {
       const close = findClose(line, i + tag[0].length, '}')
       if (close !== -1) {
-        out += wrap(tag[1], replaceInlineTags(line.slice(i + tag[0].length, close), wrap))
+        out += wrap(color, replaceInlineTags(line.slice(i + tag[0].length, close), wrap, resolve))
         i = close + 1
         continue
       }

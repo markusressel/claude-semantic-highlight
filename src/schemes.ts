@@ -1,36 +1,56 @@
-// Schemes: what the colors mean in one kind of conversation.
+// Schemes: what the tags mean in one kind of conversation.
 //
-// Three colors keep the same role in every scheme (yellow, red, gray). The
-// other five are free: a reply that compares things gives each thing one of
-// them (entity colors, named in the reply's legend); otherwise they keep the
-// scheme's default meanings. Meanings stay fixed for as long as a scheme is
-// active, so a reader can learn them (docs/RESEARCH.md). The built-in schemes
-// can be overridden and extended by the config files (see `mergeConfig`).
+// The model writes meanings, not colors: `{answer|...}`, `{term|...}`,
+// `{a|Reno}`. Three roles are the same in every scheme (answer, risk, skip);
+// each scheme adds its own role names, each with one of the five free colors.
+// Compared things use the slots a-d, which the renderer gives the free colors
+// a reply's roles leave over (src/tags.ts). Meanings stay fixed for as long as
+// a scheme is active, so a reader can learn them (docs/RESEARCH.md). The
+// built-in schemes can be overridden and extended by the config files (see
+// `mergeConfig`).
 
 import { type ColorName, COLOR_NAMES, PALETTE, PALETTE_NORMAL_VISION, type Palette, isColorName } from './palette'
 
-/** The colors with the same role in every scheme. */
+/** The roles that are the same in every scheme, and their colors. */
 export const FIXED_ROLES = {
-  yellow: 'the key point or the answer',
-  red: 'a risk: irreversible, breaks something, security; always with a word cue such as "Risk:"',
-  gray: 'detail, safe to skip',
+  answer: { meaning: 'the key point or the answer', color: 'yellow' },
+  risk: { meaning: 'a risk: irreversible, breaks something, security; always with a word cue such as "Risk:"', color: 'red' },
+  skip: { meaning: 'detail, safe to skip', color: 'gray' },
 } as const
 
-export type FixedColor = keyof typeof FIXED_ROLES
+export type FixedRole = keyof typeof FIXED_ROLES
+export const FIXED_ROLE_NAMES = Object.keys(FIXED_ROLES) as FixedRole[]
+
+/** The neutral tags for compared things, given free colors by the renderer. */
+export const SLOTS = ['a', 'b', 'c', 'd'] as const
+
+/** The colors of the fixed roles. */
+const FIXED_COLOR_SET = new Set<string>(Object.values(FIXED_ROLES).map(r => r.color))
+
+export type FixedColor = (typeof FIXED_ROLES)[FixedRole]['color']
 export type FreeColor = Exclude<ColorName, FixedColor>
 
-export const FIXED_COLORS = Object.keys(FIXED_ROLES) as FixedColor[]
-export const FREE_COLORS = COLOR_NAMES.filter((c): c is FreeColor => !(c in FIXED_ROLES))
+export const FREE_COLORS = COLOR_NAMES.filter((c): c is FreeColor => !FIXED_COLOR_SET.has(c))
 
 export function isFreeColor(name: string): name is FreeColor {
-  return isColorName(name) && !(name in FIXED_ROLES)
+  return isColorName(name) && !FIXED_COLOR_SET.has(name)
 }
+
+/** A scheme's role: what its tag means, and the free color it is drawn in. */
+export type Role = { meaning: string; color: FreeColor }
 
 export type Scheme = {
   /** When to use it, for the model and for `/highlight`. */
   description: string
-  /** The default meanings of the free colors, for replies without entities. */
-  colors: Record<FreeColor, string>
+  /** Its role names, each with a different free color. */
+  roles: Record<string, Role>
+}
+
+const ROLE_NAME = /^[a-z]+$/
+
+/** Names a scheme's role can't take: the fixed roles, the slots, the color names. */
+export function isReservedName(name: string): boolean {
+  return name in FIXED_ROLES || (SLOTS as readonly string[]).includes(name) || isColorName(name)
 }
 
 /** How much the model colors: the limits in the vocabulary and in measure.ts. */
@@ -52,42 +72,42 @@ export type Config = {
 export const BUILTIN_SCHEMES: Record<string, Scheme> = {
   coding: {
     description: 'writing, debugging, reviewing or running code and systems',
-    colors: {
-      orange: 'caution: a caveat or side effect',
-      green: 'verified, done, works',
-      teal: 'what changed',
-      blue: "the person's turn: a question for them, or a step only they can take",
-      purple: 'unverified: an assumption or a guess',
+    roles: {
+      caveat: { meaning: 'a caveat or side effect', color: 'orange' },
+      verified: { meaning: 'verified, done, works', color: 'green' },
+      changed: { meaning: 'what changed', color: 'teal' },
+      you: { meaning: "the person's turn: a question for them, or a step only they can take", color: 'blue' },
+      guess: { meaning: 'unverified: an assumption or a guess', color: 'purple' },
     },
   },
   research: {
     description: 'researching a question, comparing options, weighing evidence',
-    colors: {
-      orange: 'weak, mixed or disputed evidence',
-      green: 'strong evidence: meta-analysis, replicated, official',
-      teal: 'a definition or key term',
-      blue: 'a source or citation',
-      purple: 'an open question or speculation',
+    roles: {
+      weak: { meaning: 'weak, mixed or disputed evidence', color: 'orange' },
+      strong: { meaning: 'strong evidence: meta-analysis, replicated, official', color: 'green' },
+      term: { meaning: 'a definition or key term', color: 'teal' },
+      source: { meaning: 'a source or citation', color: 'blue' },
+      question: { meaning: 'an open question or speculation', color: 'purple' },
     },
   },
   summary: {
     description: 'summarizing something written: a document, thread, transcript or diff',
-    colors: {
-      orange: 'an open issue, not decided',
-      green: 'a decision or agreement',
-      teal: 'an action item: who does what',
-      blue: 'a quote of, or pointer into, the source',
-      purple: "the author's opinion or claim, not established fact",
+    roles: {
+      undecided: { meaning: 'an open issue, not decided', color: 'orange' },
+      decision: { meaning: 'a decision or agreement', color: 'green' },
+      action: { meaning: 'an action item: who does what', color: 'teal' },
+      quote: { meaning: 'a quote of, or pointer into, the source', color: 'blue' },
+      opinion: { meaning: "the author's opinion or claim, not established fact", color: 'purple' },
     },
   },
   explain: {
     description: 'explaining a concept or how something works',
-    colors: {
-      orange: 'a caveat or exception',
-      green: 'a rule of thumb, or what to do',
-      teal: 'a term being defined',
-      blue: 'an example',
-      purple: "a simplification that isn't exactly true",
+    roles: {
+      caveat: { meaning: 'a caveat or exception', color: 'orange' },
+      rule: { meaning: 'a rule of thumb, or what to do', color: 'green' },
+      term: { meaning: 'a term being defined', color: 'teal' },
+      example: { meaning: 'an example', color: 'blue' },
+      simplification: { meaning: "a simplification that isn't exactly true", color: 'purple' },
     },
   },
 }
@@ -104,7 +124,15 @@ export const BUILTIN_CONFIG: Config = {
 export type ConfigFile = {
   defaultScheme?: string
   palette?: Partial<Record<string, string>>
-  schemes?: Record<string, { description?: string; colors?: Partial<Record<string, string>> }>
+  schemes?: Record<
+    string,
+    {
+      description?: string
+      roles?: Record<string, { meaning?: string; color?: string }>
+      /** The old form: a meaning per free color. Read still. */
+      colors?: Partial<Record<string, string>>
+    }
+  >
   density?: string
   colorBlindSafe?: boolean
 }
@@ -114,8 +142,8 @@ const HEX = /^#[0-9a-fA-F]{6}$/
 /**
  * Lays each file over the config before it, later files winning: the
  * built-ins, then the user's file, then the project's. Returns the merged
- * config and a list of problems (unknown or fixed colors, bad values, a new
- * scheme missing colors), which are skipped.
+ * config and a list of problems (bad names, colors or values, a scheme left
+ * without roles), which are skipped.
  */
 export function mergeConfig(base: Config, files: readonly { path: string; data: unknown }[]) {
   const problems: string[] = []
@@ -125,7 +153,7 @@ export function mergeConfig(base: Config, files: readonly { path: string; data: 
     ...base,
     palette: { ...base.palette },
     schemes: Object.fromEntries(
-      Object.entries(base.schemes).map(([k, s]) => [k, { ...s, colors: { ...s.colors } }]),
+      Object.entries(base.schemes).map(([k, s]) => [k, { ...s, roles: { ...s.roles } }]),
     ),
   }
 
@@ -146,23 +174,39 @@ export function mergeConfig(base: Config, files: readonly { path: string; data: 
     }
 
     for (const [id, scheme] of Object.entries(file.schemes ?? {})) {
-      const existing = config.schemes[id]
-      const colors: Partial<Record<FreeColor, string>> = { ...existing?.colors }
+      const where = `${path}: schemes.${id}`
+      const roles: Record<string, Role> = { ...config.schemes[id]?.roles }
+      // A role takes its color from any other role of the scheme: renaming one keeps its color.
+      const setRole = (name: string, role: Role) => {
+        for (const [other, r] of Object.entries(roles)) if (other !== name && r.color === role.color) delete roles[other]
+        roles[name] = role
+      }
+
+      for (const [name, role] of Object.entries(scheme?.roles ?? {})) {
+        const at = `${where}.roles.${name}`
+        if (!ROLE_NAME.test(name)) problems.push(`${at}: a role name is lowercase letters only`)
+        else if (isReservedName(name)) problems.push(`${at}: ${name} is a fixed role, a slot or a color name`)
+        else if (typeof role?.meaning !== 'string' || role.meaning.trim() === '') problems.push(`${at}.meaning: not a text`)
+        else if (typeof role.color !== 'string' || !isFreeColor(role.color)) {
+          problems.push(`${at}.color: not one of ${FREE_COLORS.join(', ')}`)
+        } else setRole(name, { meaning: role.meaning, color: role.color })
+      }
+
+      // The old form, a meaning per color: it changes the meaning of the
+      // scheme's role in that color, or adds a role named by the color.
       for (const [name, meaning] of Object.entries(scheme?.colors ?? {})) {
-        if (name in FIXED_ROLES) problems.push(`${path}: schemes.${id}.colors.${name}: ${name} has the same role in every scheme`)
-        else if (!isFreeColor(name)) problems.push(`${path}: schemes.${id}.colors.${name}: not a color`)
-        else if (typeof meaning !== 'string' || meaning.trim() === '') problems.push(`${path}: schemes.${id}.colors.${name}: not a text`)
-        else colors[name] = meaning
+        const at = `${where}.colors.${name}`
+        if (FIXED_COLOR_SET.has(name)) problems.push(`${at}: ${name} has the same role in every scheme`)
+        else if (!isFreeColor(name)) problems.push(`${at}: not a color`)
+        else if (typeof meaning !== 'string' || meaning.trim() === '') problems.push(`${at}: not a text`)
+        else {
+          const existing = Object.entries(roles).find(([, r]) => r.color === name)?.[0]
+          setRole(existing ?? name, { meaning, color: name })
+        }
       }
-      // A new scheme takes the coding meanings for any color it leaves out.
-      const missing = FREE_COLORS.filter(c => colors[c] === undefined)
-      if (missing.length > 0) {
-        problems.push(`${path}: schemes.${id}: no meaning for ${missing.join(', ')}; using the coding ones`)
-      }
-      config.schemes[id] = {
-        description: scheme?.description ?? existing?.description ?? id,
-        colors: { ...BUILTIN_SCHEMES.coding!.colors, ...colors },
-      }
+
+      if (Object.keys(roles).length === 0) problems.push(`${where}: no roles`)
+      config.schemes[id] = { description: scheme?.description ?? config.schemes[id]?.description ?? id, roles }
     }
 
     if (file.defaultScheme !== undefined) {
@@ -198,23 +242,22 @@ export function schemeIds(config: Config): string[] {
   return [config.defaultScheme, ...ids.filter(id => id !== config.defaultScheme)]
 }
 
-/** What every color means in one scheme: the fixed roles, then the free colors' defaults. */
-export function schemeMeanings(scheme: Scheme): Record<ColorName, string> {
-  return { ...FIXED_ROLES, ...scheme.colors }
+/** Every tag valid in one scheme, with its meaning and color: the fixed roles, then the scheme's. */
+export function schemeRoles(scheme: Scheme): Record<string, { meaning: string; color: ColorName }> {
+  return { ...FIXED_ROLES, ...scheme.roles }
 }
 
 /** A plain-text legend of one scheme, for `/highlight`. */
 export function describeScheme(config: Config, id: string): string {
   const scheme = config.schemes[id]
   if (!scheme) return `No scheme named "${id}".`
-  const width = Math.max(...COLOR_NAMES.map(c => c.length))
-  const row = (c: ColorName, meaning: string) => `  ${c.padEnd(width)}  ${meaning}`
+  const roles = Object.entries(schemeRoles(scheme))
+  const width = Math.max(...roles.map(([name]) => name.length))
   const others = schemeIds(config).filter(other => other !== id)
   return [
     `Highlight scheme: ${id} (${scheme.description})`,
-    ...FIXED_COLORS.map(c => row(c, FIXED_ROLES[c])),
-    `  In a reply that compares things, ${FREE_COLORS.join(', ')} mark the things (see its legend); otherwise:`,
-    ...FREE_COLORS.map(c => row(c, scheme.colors[c])),
+    ...roles.map(([name, r]) => `  ${name.padEnd(width)}  ${r.meaning} (${r.color})`),
+    `  Compared things: ${SLOTS.join(', ')}, in the colors the reply leaves free (see its legend).`,
     `Density: ${config.density}.${others.length > 0 ? ` Other schemes: ${others.join(', ')}.` : ''}`,
   ].join('\n')
 }

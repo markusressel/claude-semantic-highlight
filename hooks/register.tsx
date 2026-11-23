@@ -3,8 +3,9 @@ import type { EngineInterface, Register } from 'claude-code'
 import { activeScheme, chooseScheme, currentConfig, loadConfig } from '../src/config'
 import { BOLD_COLORS, type Palette } from '../src/palette'
 import { type Block, type Span, parse } from '../src/parse'
-import { describeScheme, schemeIds } from '../src/schemes'
+import { type Config, describeScheme, schemeIds } from '../src/schemes'
 import { type StreamState, showDelta, startStream } from '../src/stream'
+import { type Tags, tagsFor } from '../src/tags'
 import { VOCABULARY_ID, buildVocabulary } from '../src/vocabulary'
 
 type Elements = ReturnType<EngineInterface['ui']['resolve']>
@@ -23,12 +24,18 @@ const streams = new Map<string, { state: StreamState; raw: string; shown: string
  * original here.
  */
 const originals = new Map<string, string>()
-const ORIGINALS_KEPT = 100
 
-function rememberOriginal(shown: string, raw: string) {
-  originals.delete(shown)
-  originals.set(shown, raw)
-  if (originals.size > ORIGINALS_KEPT) originals.delete(originals.keys().next().value!)
+/**
+ * The scheme each recent reply was first drawn under, by its text: role names
+ * differ between schemes, so a reply keeps its colors after a switch.
+ */
+const drawnWith = new Map<string, string>()
+const KEPT = 200
+
+function remember<V>(map: Map<string, V>, key: string, value: V) {
+  map.delete(key)
+  map.set(key, value)
+  if (map.size > KEPT) map.delete(map.keys().next().value!)
 }
 
 export const register: Register = (on, options) => {
@@ -105,40 +112,71 @@ export const register: Register = (on, options) => {
       stream = { state: startStream(), raw: '', shown: '' }
       streams.set(e.message_id, stream)
     }
-    const { palette, colorBlindSafe } = currentConfig()
-    const delta = showDelta(stream.state, e.delta, inline ? { palette, isRedBold: colorBlindSafe } : null)
+    const config = currentConfig()
+    const { palette, colorBlindSafe } = config
+    // Slots take the colors the reply's roles leave free: known so far only.
+    const { resolve } = tagsFor(stream.raw + e.delta, config, await activeScheme($, config))
+    const paint = inline ? { palette, isRedBold: colorBlindSafe } : null
+    const delta = showDelta(stream.state, e.delta, paint, resolve)
     const result = await next(delta === e.delta ? e : { ...e, delta })
     const shown = result.displayContent ?? delta
     stream.raw += e.delta
     stream.shown += shown
     if (e.final) {
       streams.delete(e.message_id)
-      if (stream.shown !== stream.raw) rememberOriginal(stream.shown.trim(), stream.raw)
+      if (stream.shown !== stream.raw) remember(originals, stream.shown.trim(), stream.raw)
     }
     return shown === e.delta ? result : { ...result, displayContent: shown }
   })
 
   // Draw the tags. A block without tags is left to the engine, untouched.
-  on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => {
-    const original = originals.get(e.props.text.trim())
-    const blocks = parse(original ?? e.props.text, { inline })
+  on('ui.render', { component: 'AssistantMessage' }, async ($, e, next) => {
+    const text = originals.get(e.props.text.trim()) ?? e.props.text
+    const config = currentConfig()
+    let scheme = drawnWith.get(text)
+    if (scheme === undefined || !config.schemes[scheme]) {
+      scheme = await activeScheme($, config)
+      remember(drawnWith, text, scheme)
+    }
+    const tags = tagsFor(text, config, scheme)
+    const blocks = parse(text, { inline, resolve: tags.resolve })
     if (blocks.every(b => b.kind === 'markdown')) {
-      // With inline color off, the engine draws the text with its tags removed.
-      const text = blocks.map(b => b.text).join('\n\n')
-      return !inline && blocks.length > 0 && text !== e.props.text
-        ? next({ ...e, props: { ...e.props, text } })
-        : next(e)
+      // With inline color off, or a reply drawn from its original, the engine
+      // draws the text with its tags removed.
+      if (inline && text === e.props.text) return next(e)
+      const plain = blocks.map(b => b.text).join('\n\n')
+      return blocks.length > 0 && plain !== e.props.text ? next({ ...e, props: { ...e.props, text: plain } }) : next(e)
     }
 
     const ui = $.ui.resolve(e)
-    const { palette, colorBlindSafe } = currentConfig()
-    const draw: Draw = { palette, isRedBold: colorBlindSafe }
+    const draw: Draw = { palette: config.palette, isRedBold: config.colorBlindSafe }
     return (
       <ui.Box flexDirection="column" gap={1}>
         {blocks.map((b, i) => drawBlock(ui, draw, b, `b${i}`))}
+        {inline && tags.roles.length > 0 ? drawLegend(ui, config, scheme, tags) : null}
       </ui.Box>
     )
   })
+}
+
+/**
+ * One dim line under the reply: each of the scheme's roles it uses, in its
+ * color, with its meaning. Under, not over: the answer comes first, and the
+ * line is looked up after a color is seen.
+ */
+function drawLegend(ui: Elements, config: Config, scheme: string, tags: Tags) {
+  const { Text } = ui
+  const roles = config.schemes[scheme]!.roles
+  return (
+    <Text dimColor>
+      {tags.roles.map((name, i) => (
+        <Text>
+          {i > 0 ? ' · ' : ''}
+          <Text color={config.palette[roles[name]!.color]}>{name}</Text> {roles[name]!.meaning}
+        </Text>
+      ))}
+    </Text>
+  )
 }
 
 /** What the drawing needs from the config. */

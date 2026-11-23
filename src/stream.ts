@@ -6,8 +6,8 @@
 //
 // Pure, like parse.ts: the hooks module keeps one StreamState per message.
 
-import { BOLD_COLORS, isColorName, type Palette } from './palette'
-import { FENCE, SECTION_CLOSE, SECTION_OPEN, replaceInlineTags, stripInlineTags } from './parse'
+import { BOLD_COLORS, type ColorName, type Palette } from './palette'
+import { COLOR_TAGS, FENCE, type Resolve, SECTION_CLOSE, SECTION_OPEN, replaceInlineTags, stripInlineTags } from './parse'
 
 /** What carries over from one batch of lines to the next. */
 export type StreamState = {
@@ -27,21 +27,21 @@ export type Paint = { palette: Palette; isRedBold: boolean } | null
  * dropped, code fences and inline code left alone. Updates `state`.
  * The batch is whole lines, except at the end of a reply.
  */
-export function showDelta(state: StreamState, delta: string, paint: Paint): string {
+export function showDelta(state: StreamState, delta: string, paint: Paint, resolve: Resolve = COLOR_TAGS): string {
   const lines = delta.split('\n')
   let out = ''
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!
     const isLast = i === lines.length - 1
     if (isLast && line === '') break
-    const shown = showLine(state, line, paint)
+    const shown = showLine(state, line, paint, resolve)
     if (shown !== null) out += isLast ? shown : `${shown}\n`
   }
   return out
 }
 
 /** The line as shown, or null to drop it. */
-function showLine(state: StreamState, line: string, paint: Paint): string | null {
+function showLine(state: StreamState, line: string, paint: Paint, resolve: Resolve): string | null {
   if (state.fence !== null) {
     if (line.trim().startsWith(state.fence)) state.fence = null
     return line
@@ -52,7 +52,7 @@ function showLine(state: StreamState, line: string, paint: Paint): string | null
     return line
   }
   const open = SECTION_OPEN.exec(line)
-  if (open && isColorName(open[1]!)) {
+  if (open && resolve(open[1]!) !== undefined) {
     state.isInSection = true
     return null
   }
@@ -60,21 +60,23 @@ function showLine(state: StreamState, line: string, paint: Paint): string | null
     state.isInSection = false
     return null
   }
-  return paint === null ? stripInlineTags(line) : paintInlineTags(line, paint)
+  return paint === null ? stripInlineTags(line, resolve) : paintInlineTags(line, paint, resolve)
 }
 
 const RESET_COLOR = '\x1b[39m'
 
-/** The line with each inline tag drawn in its palette color (24-bit SGR). */
-export function paintInlineTags(line: string, paint: NonNullable<Paint>): string {
-  return replaceInlineTags(line, (color, inner) => {
+/** The line with each inline tag drawn in its color (24-bit SGR); a tag drawn plain loses its braces. */
+export function paintInlineTags(line: string, paint: NonNullable<Paint>, resolve: Resolve = COLOR_TAGS): string {
+  const wrap = (color: ColorName | null, inner: string) => {
+    if (color === null) return inner
     const on = sgr(paint.palette[color])
     // An inner tag ends with a reset to the default color: go back to ours.
     const body = inner.replaceAll(RESET_COLOR, RESET_COLOR + on)
     return paint.isRedBold && BOLD_COLORS.has(color)
       ? `\x1b[1m${on}${body}${RESET_COLOR}\x1b[22m`
       : `${on}${body}${RESET_COLOR}`
-  })
+  }
+  return replaceInlineTags(line, wrap, resolve)
 }
 
 function sgr(hex: string): string {

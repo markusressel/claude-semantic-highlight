@@ -1,6 +1,6 @@
 # semantic-highlight
 
-A Claude Code mod that lets the model color parts of its replies to carry meaning: the answer, a risk, which things belong together and which must be kept apart, and what can be skipped. Yellow, red and gray keep the same role everywhere; the other colors mark the things a reply compares, or else take their meaning from a scheme for the kind of conversation (coding, research, summary, explain). The mod draws the colors in the transcript, in soft tones that are easy on the eyes.
+A Claude Code mod that lets the model highlight parts of its replies by meaning: the answer, a risk, which things belong together and which must be kept apart, and what can be skipped. The model writes tags that name a meaning (`{answer|...}`, `{term|...}`, `{a|Reno}`); the mod picks the colors and draws them in the transcript, in soft tones that are easy on the eyes. Three roles are the same everywhere; the others come from a scheme for the kind of conversation (coding, research, summary, explain).
 
 Status: prototype, not published.
 
@@ -12,58 +12,53 @@ Status: prototype, not published.
    - Blocks without tags are left to Claude Code's own renderer, untouched.
    - Sections become a native `Markdown` inside a colored frame.
    - Paragraphs with inline tags are drawn by the mod, which re-implements inline bold, italic, code and links for them. Red spans are drawn bold as well while `colorBlindSafe` is on.
+   - Under a reply that uses a scheme's roles, one dim line names each of them in its color, with its meaning.
 4. **Streaming.** While a reply streams, Claude Code draws it itself, so a `classic.MessageDisplay` hook shows each batch of lines with its tags as terminal colors and the section lines dropped (`src/stream.ts`). Once the reply is complete, the renderer above takes over.
-5. **Palette.** The model only names colors. The values live in `src/palette.ts` and can be changed in the config.
+5. **Palette.** The model only names meanings. The values live in `src/palette.ts` and can be changed in the config.
 
 The stored message is never changed. Without the mod, the tags read as plain text.
 
 ## Syntax
 
 ```
-Legend: {teal|your config} · {purple|upstream default}
+Legend: {a|Reno} · {b|CUBIC}
 
-The fix is {yellow|restart the service}.
+The fix is {answer|restart the service}. {a|Reno} halves the window; {b|CUBIC} climbs back fast.
 
-::: red
+::: risk
 **Irreversible:** this drops the table.
 :::
 ```
 
-Colors: `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `gray`. Tags in code blocks and inline code are not drawn. The legend line names each of orange, green, teal, blue and purple that a reply uses; yellow, red and gray need none.
+Tags in code blocks and inline code are not drawn. A tag the active scheme doesn't have is drawn as plain text; a name that is no tag at all keeps its braces. The color names (`{yellow|...}`, `::: red`) still draw in their color, so older replies keep their look.
 
-## Colors
+## Tags
 
-Three colors have the same role in every reply:
+Three roles are the same in every scheme:
 
-| Color | Role |
-| --- | --- |
-| yellow | the key point or the answer |
-| red | a risk: irreversible, breaks something, security; always with a word cue such as "Risk:" |
-| gray | detail, safe to skip |
+| Tag | Color | Meaning |
+| --- | --- | --- |
+| `answer` | yellow | the key point or the answer |
+| `risk` | red | a risk: irreversible, breaks something, security; always with a word cue such as "Risk:" |
+| `skip` | gray | detail, safe to skip |
 
-**Entity colors.** When a reply deals with 2-4 things to tell apart or keep together (A vs. B, file X and Y, old vs. new, client and server), each gets one of orange, green, teal, blue or purple for every mention, named in a legend at the top:
-
-```
-Legend: {teal|Reno} · {purple|CUBIC}
-
-{teal|Reno} halves the window on loss; {purple|CUBIC} climbs back along a cubic curve.
-```
+**Compared things.** When a reply deals with 2-4 things to tell apart or keep together (A vs. B, file X and Y, old vs. new, client and server), each gets a slot, `a` to `d`, for every mention, and the model names them in a legend at the top (`Legend: {a|Reno} · {b|CUBIC}`). The mod gives the slots the free colors (orange, green, teal, blue, purple) the reply's roles don't use, in order.
 
 ## Schemes
 
-In a reply with no things to compare, the five free colors keep the meanings of the active scheme:
+Each scheme adds five roles, one per free color. The mod draws their legend under the reply, so the model doesn't write one.
 
 | Color | `coding` | `research` | `summary` | `explain` |
 | --- | --- | --- | --- | --- |
-| orange | caution: a caveat or side effect | weak, mixed or disputed evidence | an open issue, not decided | a caveat or exception |
-| green | verified, done, works | strong evidence: meta-analysis, replicated, official | a decision or agreement | a rule of thumb, or what to do |
-| teal | what changed | a definition or key term | an action item: who does what | a term being defined |
-| blue | the person's turn: a question for them, or a step only they can take | a source or citation | a quote of, or pointer into, the source | an example |
-| purple | unverified: an assumption or a guess | an open question or speculation | the author's opinion or claim, not established fact | a simplification that isn't exactly true |
+| orange | `caveat`: a caveat or side effect | `weak`: weak, mixed or disputed evidence | `undecided`: an open issue, not decided | `caveat`: a caveat or exception |
+| green | `verified`: verified, done, works | `strong`: strong evidence: meta-analysis, replicated, official | `decision`: a decision or agreement | `rule`: a rule of thumb, or what to do |
+| teal | `changed`: what changed | `term`: a definition or key term | `action`: an action item: who does what | `term`: a term being defined |
+| blue | `you`: the person's turn: a question for them, or a step only they can take | `source`: a source or citation | `quote`: a quote of, or pointer into, the source | `example`: an example |
+| purple | `guess`: unverified: an assumption or a guess | `question`: an open question or speculation | `opinion`: the author's opinion or claim, not established fact | `simplification`: a simplification that isn't exactly true |
 
-A session starts with the default scheme (`coding` unless the config says otherwise). The model switches when the kind of conversation changes; the tool call shows in the transcript.
+A session starts with the default scheme (`coding` unless the config says otherwise). The model switches when the kind of conversation changes; the tool call shows in the transcript. A reply keeps the scheme it was first drawn under, while the mod stays loaded.
 
-- `/highlight` shows the active scheme and what each color means.
+- `/highlight` shows the active scheme and its tags.
 - `/highlight research` switches to another scheme.
 
 ## Config
@@ -80,26 +75,25 @@ Two optional files, laid over the built-in schemes in this order, later ones win
   "colorBlindSafe": false,
   "palette": { "yellow": "#F0DF8C" },
   "schemes": {
-    "coding": { "colors": { "teal": "your config, as opposed to the default" } },
+    "coding": { "roles": { "mine": { "meaning": "your config, as opposed to the default", "color": "teal" } } },
     "ops": {
       "description": "running and debugging services in production",
-      "colors": {
-        "orange": "degraded",
-        "green": "healthy",
-        "teal": "what changed",
-        "blue": "a host, service or dashboard",
-        "purple": "unverified"
+      "roles": {
+        "degraded": { "meaning": "degraded", "color": "orange" },
+        "healthy": { "meaning": "healthy", "color": "green" },
+        "changed": { "meaning": "what changed", "color": "teal" },
+        "host": { "meaning": "a host, service or dashboard", "color": "blue" }
       }
     }
   }
 }
 ```
 
-- `density`: how much the model colors. `sparse` follows the research (at most 5 spans and 3 colors per reply), `normal` (default) colors about one phrase per paragraph that matters plus the compared things (labels and key phrases of up to 6 words, yellow at most one sentence), and `rich` colors every mention of the compared things and grays out skippable detail. At every level, a reply over about 15 lines marks at least its answer.
+- `density`: how much the model tags. `sparse` follows the research (at most 5 spans and 3 colors per reply), `normal` (default) colors about one phrase per paragraph that matters plus the compared things (labels and key phrases of up to 6 words, an answer at most one sentence), and `rich` colors every mention of the compared things and grays out skippable detail. At every level, a reply over about 15 lines marks at least its answer.
 - `colorBlindSafe` (default `true`): red is drawn bold, and the model avoids contrasts between colors that look alike under color vision deficiency. `false` also switches to a palette with blue, teal and purple further apart for normal vision.
-- `schemes.<id>.colors` sets orange, green, teal, blue and purple; yellow, red and gray can't be changed.
+- `schemes.<id>.roles`: role names (lowercase letters) with a meaning and one of orange, green, teal, blue, purple. A role given another role's color replaces it, so a scheme keeps one role per color. `answer`, `risk` and `skip` can't be changed. The old form, `colors` with a meaning per color, is still read.
 
-Every field is optional. A scheme in the file changes the meanings it names and keeps the rest. A new scheme takes the `coding` meanings for any color it leaves out. Bad values are skipped and reported once in the transcript. The files are read again on each request, so a change applies to the next message. The model may suggest a change, and edits a file only after you agree.
+Every field is optional. A scheme in the file changes the roles it names and keeps the rest; a new scheme has only the roles it names. Bad values are skipped and reported once in the transcript. The files are read again on each request, so a change applies to the next message. The model may suggest a change, and edits a file only after you agree.
 
 ## Options
 
