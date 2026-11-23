@@ -143,6 +143,7 @@ export function summarize(text: string, prompt: Prompt, config: unknown) {
     plainTags: m.invalidTags.length + m.unknownTags.length,
     plainSlots: m.invalidTags.filter(n => (SLOTS as readonly string[]).includes(n)).length,
     evictedRoles: tagsFor(text, config, prompt.scheme).evicted.length,
+    notChecked: /Not checked/i.test(text),
     names,
     broken: limitsBroken(text, EVAL_CONFIG.density, config, prompt.scheme) as string[],
   }
