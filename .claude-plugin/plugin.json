@@ -7,17 +7,11 @@
   "description": "Lets the model color parts of its replies to carry meaning, and draws those colors in the transcript.",
   "types": "./types/index.d.ts",
   "userConfig": {
-    "paragraphs": {
-      "type": "string",
-      "title": "Tagged paragraphs",
-      "description": "How paragraphs with inline color are drawn. paragraph: one text block per paragraph. line-wrap: one per line, wrapping set explicitly. line: one per line (the first version). plain: no inline color; such paragraphs are drawn as plain markdown, and sections keep their frame.",
-      "options": [
-        "paragraph",
-        "line-wrap",
-        "line",
-        "plain"
-      ],
-      "default": "paragraph"
+    "inlineColor": {
+      "type": "boolean",
+      "title": "Inline color",
+      "description": "Color short phrases inside paragraphs. Off: tags are removed and paragraphs are drawn as plain markdown; colored sections keep their frame.",
+      "default": true
     }
   }
 }

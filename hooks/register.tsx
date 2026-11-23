@@ -2,7 +2,7 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { activeScheme, chooseScheme, currentConfig, loadConfig } from '../src/config'
 import { BOLD_COLORS, type Palette } from '../src/palette'
-import { type Block, type Line, type Span, parse } from '../src/parse'
+import { type Block, type Span, parse } from '../src/parse'
 import { describeScheme, schemeIds } from '../src/schemes'
 import { VOCABULARY_ID, buildVocabulary } from '../src/vocabulary'
 
@@ -12,12 +12,9 @@ const TOOL_NAME = 'set_scheme'
 const TOOL = 'mcp__semantic-highlight__set_scheme'
 const COMMAND = 'highlight'
 
-/** How a paragraph with inline tags is drawn: the `paragraphs` option in plugin.json. */
-export type Layout = 'paragraph' | 'line-wrap' | 'line' | 'plain'
-const LAYOUTS: readonly Layout[] = ['paragraph', 'line-wrap', 'line', 'plain']
-
 export const register: Register = (on, options) => {
-  const layout: Layout = LAYOUTS.find(l => l === options.paragraphs) ?? 'paragraph'
+  // The `inlineColor` option in plugin.json. Off: sections only.
+  const inline = options.inlineColor !== false
 
   on('session.start', async ($, e, next) => {
     const { config } = await loadConfig($)
@@ -83,11 +80,11 @@ export const register: Register = (on, options) => {
 
   // Draw the tags. A block without tags is left to the engine, untouched.
   on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => {
-    const blocks = parse(e.props.text, { inline: layout !== 'plain' })
+    const blocks = parse(e.props.text, { inline })
     if (blocks.every(b => b.kind === 'markdown')) {
-      // In `plain`, the engine draws the text with its inline tags removed.
+      // With inline color off, the engine draws the text with its tags removed.
       const text = blocks.map(b => b.text).join('\n\n')
-      return layout === 'plain' && blocks.length > 0 && text !== e.props.text
+      return !inline && blocks.length > 0 && text !== e.props.text
         ? next({ ...e, props: { ...e.props, text } })
         : next(e)
     }
@@ -96,13 +93,13 @@ export const register: Register = (on, options) => {
     const { palette } = currentConfig()
     return (
       <ui.Box flexDirection="column" gap={1}>
-        {blocks.map((b, i) => drawBlock(ui, palette, layout, b, `b${i}`))}
+        {blocks.map((b, i) => drawBlock(ui, palette, b, `b${i}`))}
       </ui.Box>
     )
   })
 }
 
-function drawBlock(ui: Elements, palette: Palette, layout: Layout, block: Block, id: string) {
+function drawBlock(ui: Elements, palette: Palette, block: Block, id: string) {
   const { Box, Markdown, Text } = ui
 
   switch (block.kind) {
@@ -110,25 +107,17 @@ function drawBlock(ui: Elements, palette: Palette, layout: Layout, block: Block,
       return <Markdown text={block.text} />
 
     case 'paragraph':
-      // One Text for the whole paragraph, lines joined by newlines, so the
-      // terminal sees one wrapped block (the copy issue in docs/DESIGN.md).
-      if (layout === 'paragraph') {
-        return (
-          <Text>
-            {block.lines.map((line, i) => (
-              <Text bold={line.isHeading}>
-                {i > 0 ? '\n' : ''}
-                {line.prefix}
-                {line.spans.map(span => drawSpan(ui, palette, span))}
-              </Text>
-            ))}
-          </Text>
-        )
-      }
+      // One Text for the whole paragraph, lines joined by newlines, spans nested.
       return (
-        <Box flexDirection="column">
-          {block.lines.map(line => drawLine(ui, palette, line, layout === 'line-wrap'))}
-        </Box>
+        <Text>
+          {block.lines.map((line, i) => (
+            <Text bold={line.isHeading}>
+              {i > 0 ? '\n' : ''}
+              {line.prefix}
+              {line.spans.map(span => drawSpan(ui, palette, span))}
+            </Text>
+          ))}
+        </Text>
       )
 
     case 'section':
@@ -141,23 +130,13 @@ function drawBlock(ui: Elements, palette: Palette, layout: Layout, block: Block,
           paddingX={1}
         >
           {block.blocks.length > 0 ? (
-            block.blocks.map((b, i) => drawBlock(ui, palette, layout, b, `${id}.${i}`))
+            block.blocks.map((b, i) => drawBlock(ui, palette, b, `${id}.${i}`))
           ) : (
             <Text> </Text>
           )}
         </Box>
       )
   }
-}
-
-function drawLine(ui: Elements, palette: Palette, line: Line, isWrapSet: boolean) {
-  const { Text } = ui
-  return (
-    <Text bold={line.isHeading} wrap={isWrapSet ? 'wrap' : undefined}>
-      {line.prefix}
-      {line.spans.map(span => drawSpan(ui, palette, span))}
-    </Text>
-  )
 }
 
 function drawSpan(ui: Elements, palette: Palette, span: Span) {

@@ -82,7 +82,7 @@ Every field is optional. A scheme in the file changes the meanings it names and 
 
 ## Options
 
-`paragraphs` (in `/config`): how paragraphs with inline color are drawn. `paragraph` (default) draws one text block per paragraph, `line-wrap` and `line` one per line, and `plain` turns inline color off (tags are removed, sections keep their frame). These exist to find the drawing that copies whole; see `docs/DESIGN.md`.
+`inlineColor` (in `/config`, default on): color short phrases inside paragraphs. Off, the tags are removed and paragraphs are drawn as plain markdown; colored sections keep their frame.
 
 ## Development
 
