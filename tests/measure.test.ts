@@ -123,14 +123,10 @@ describe('limitsBroken', () => {
   test('the vocabulary states the numbers in LIMITS', async () => {
     const at = (density: string) =>
       buildVocabulary({ config: mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { density } }]).config, tool: 't', paths: { user: 'u', project: 'p' } })
-    expect(at('sparse')).toContain(`At most ${LIMITS.sparse.spans} inline tags in one reply`)
-    expect(at('sparse')).toContain(`at most ${LIMITS.sparse.colors} different tags`)
-    expect(at('sparse')).toContain(`2-${LIMITS.sparse.words} words`)
-    expect(at('normal')).toContain(`at most ${LIMITS.normal.colors} different tags in one reply`)
-    expect(at('rich')).toContain(`At most ${LIMITS.rich.colors} different tags in one reply.`)
-    for (const density of ['normal', 'rich'] as const) {
-      expect(at(density)).toContain(`a key phrase of at most ${LIMITS[density].words} words, never a whole sentence`)
-      expect(at(density)).toContain(`at most one sentence (about ${LIMITS[density].answerWords} words), never a paragraph`)
+    expect(at('sparse')).toContain(`at most ${LIMITS.sparse.spans} tags in the whole reply`)
+    for (const density of ['sparse', 'normal', 'rich'] as const) {
+      expect(at(density)).toContain(`a label or a short name (up to ${LIMITS[density].words} words)`)
+      expect(at(density)).toContain(`one clause (up to about ${LIMITS[density].riskWords} words)`)
     }
   })
 
