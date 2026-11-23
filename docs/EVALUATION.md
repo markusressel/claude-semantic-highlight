@@ -528,6 +528,42 @@ Estimated work: 1-2 days for the prompts and the three tools.
 - **The current vocabulary already breaks both guardrails**: the minimum holds in 87-95% of long replies (misses on the summary prompts and the migration plan), and 9-13% of replies use a tag the scheme doesn't have (`caveat` under `summary`, `rule` and `caveat` under `research`, slots `b`/`c` left without a color). The guardrails are read relative to this baseline until a version reaches them.
 - Cost per reply is not comparable within one run: the arm run first writes the prompt cache.
 
+### Variant B against A (2026-11-23, Sonnet 5.5, 16 × 5)
+
+B follows docs/RESEARCH-MODELS.md and docs/USAGE.md:
+- three whole examples on other topics (a full disk, two cron jobs, a short reply);
+- rules said positively, with their reasons;
+- roles as labels, with a good/bad pair; a short question allowed in `you`/`question`;
+- a risk rule (one clause, up to 12 words);
+- slots from coding work; one tag in replies under 5 lines; no tags in tables;
+- the config in one line. The system prompt lists the default scheme's roles only; `set_scheme` and `/highlight` return the new scheme's roles.
+- About 630 words instead of 1,010.
+
+It lives on the branch `vocab-b` (ade974e), **not adopted**.
+
+`src/measure.ts` changed for both arms: a risk is held to 12 words (not 6) and is no "whole sentence"; a question of up to 6 words in `you` or `question` is no whole sentence. The A/A run was measured again with it, and its noise floor is the one below.
+
+| Metric | A | B (first try) | B2 | Noise (A/A) |
+| --- | --- | --- | --- | --- |
+| breaks any rule | 58.8% | 67.5% | 57.5% | ±20 pt |
+| whole sentence in a role | 35.0% | 21.3% | **8.8%** (real) | ±20 pt |
+| role span too long | 33.8% | 16.3% | 16.3% | ±12.5 pt |
+| answer too long | 11.3% | **42.5%** (real, worse) | **26.3%** (real, worse) | ±13.8 pt |
+| too many colors | 20.0% | 30.0% | 32.5% | ±13.8 pt |
+| minimum met (>15 lines) | 94.1% | 96.0% | 92.7% | ±25 pt |
+| tags drawn plain or unknown | 12.5% | 2.5% | 6.3% | ±8.8 pt |
+| slots used (3 comparison prompts) | 100% | **33%** | 100% | - |
+| colored share | 10.0% | 13.5% (real) | 11.9% | ±1.4 pt |
+| output tokens | 1,297 | 1,130 (real) | 1,250 | ±71 |
+
+- B's first try dropped the slot trigger ("whenever a reply compares 2-4 things") and the answer's word target. Its `var`/`let` and fasting replies used no slots, and its answers grew. B2 put both back.
+- B2 fixes what it aimed at: whole sentences in roles fall from 35% to 9%.
+- It makes answers longer: 13 of 80 answers have several sentences (the renderer now colors only the first), and 18 run over 20 words, against 3 and 6 in A.
+- The primary metric doesn't move, and both guardrails stay where A has them (minimum about 93%, plain tags lower).
+- Cost: $1.19 per arm of 80 replies.
+
+Next try, if any: keep B2, and give the answer a short example of a 10-15 word answer (all three examples now have answers of 11-14 words, but the rule says "up to about 20").
+
 ### Stage 2: the LLM judge (week 2)
 
 1. `tools/label.mts`: the labelling CLI; label 100 spans and 30 replies for missed risks (25 minutes).

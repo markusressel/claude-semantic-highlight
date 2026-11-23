@@ -15,6 +15,8 @@ export type Limits = {
   words: number
   /** Words in one answer span: a phrase or at most one sentence. */
   answerWords: number
+  /** Words in one risk span: the cue and the danger, one clause. */
+  riskWords: number
   /** Whether skip spans may be longer (whole sentences of skippable detail). */
   isSkipLong: boolean
   /** The share of the reply's words inside inline spans. */
@@ -24,9 +26,9 @@ export type Limits = {
 // `sparse` is the research's budget (docs/RESEARCH.md, "How much"). `normal`
 // and `rich` are judgment calls for a reader who wants more color.
 export const LIMITS: Record<Density, Limits> = {
-  sparse: { spans: 5, colors: 3, words: 8, answerWords: 8, isSkipLong: false, share: 0.1 },
-  normal: { spans: null, colors: 5, words: 6, answerWords: 20, isSkipLong: true, share: 0.3 },
-  rich: { spans: null, colors: 7, words: 6, answerWords: 20, isSkipLong: true, share: 0.6 },
+  sparse: { spans: 5, colors: 3, words: 8, answerWords: 8, riskWords: 8, isSkipLong: false, share: 0.1 },
+  normal: { spans: null, colors: 5, words: 6, answerWords: 20, riskWords: 12, isSkipLong: true, share: 0.3 },
+  rich: { spans: null, colors: 7, words: 6, answerWords: 20, riskWords: 12, isSkipLong: true, share: 0.6 },
 }
 
 /** The share of colored words is checked only in replies with at least this many words. */
@@ -46,11 +48,16 @@ export type Measure = {
   longest: number
   /** Words in the longest answer tag. */
   longestAnswer: number
-  /** Words in the longest tag that is neither answer nor skip. */
+  /** Words in the longest risk tag. */
+  longestRisk: number
+  /** Words in the longest tag that is neither answer, risk nor skip. */
   longestOther: number
   /** The most sentences in one answer tag. */
   answerSentences: number
-  /** Tags other than answer and skip that hold a whole sentence (end in . ! or ?). */
+  /**
+   * Tags other than answer, risk and skip that hold a whole sentence (end in . ! or ?).
+   * A short question in a role for questions (you, question) doesn't count.
+   */
   sentenceSpans: number
   /** Names used as tags that are drawn plain: another scheme's roles, a slot without a color. */
   invalidTags: string[]
@@ -79,6 +86,7 @@ export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = 
     colors: [],
     longest: 0,
     longestAnswer: 0,
+    longestRisk: 0,
     longestOther: 0,
     answerSentences: 0,
     sentenceSpans: 0,
@@ -92,6 +100,8 @@ export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = 
     lines,
   }
   const colors = new Set<ColorName>()
+  const limits = LIMITS[config.density]
+  const askColors = new Set(['you', 'question'].map(tags.resolve).filter((c): c is ColorName => typeof c === 'string'))
 
   const visitLine = (line: Line) => {
     if (LEGEND.test(line.spans[0]?.text ?? '')) return
@@ -107,9 +117,12 @@ export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = 
       if (run.color === FIXED_ROLES.answer.color) {
         result.longestAnswer = Math.max(result.longestAnswer, count)
         result.answerSentences = Math.max(result.answerSentences, sentenceCount(run.text))
+      } else if (run.color === FIXED_ROLES.risk.color) {
+        result.longestRisk = Math.max(result.longestRisk, count)
       } else if (run.color !== FIXED_ROLES.skip.color) {
         result.longestOther = Math.max(result.longestOther, count)
-        if (count >= 3 && /[.!?]["')\]]?\s*$/.test(run.text)) result.sentenceSpans++
+        const isShortQuestion = askColors.has(run.color) && /\?["')\]]?\s*$/.test(run.text) && count <= limits.words
+        if (count >= 3 && !isShortQuestion && /[.!?]["')\]]?\s*$/.test(run.text)) result.sentenceSpans++
       }
       run = null
     }
@@ -184,10 +197,11 @@ export function limitsBroken(text: string, density: Density, config: Config = BU
     broken.push(`a span of ${m.longest} words (at most ${limits.words})`)
   } else {
     if (m.longestAnswer > limits.answerWords) broken.push(`an answer of ${m.longestAnswer} words (at most ${limits.answerWords})`)
+    if (m.longestRisk > limits.riskWords) broken.push(`a risk of ${m.longestRisk} words (at most ${limits.riskWords})`)
     if (m.longestOther > limits.words) broken.push(`a span of ${m.longestOther} words (at most ${limits.words})`)
   }
   if (m.answerSentences > 1) broken.push(`an answer of ${m.answerSentences} sentences (at most 1)`)
-  if (m.sentenceSpans > 0) broken.push(`${m.sentenceSpans} whole sentence(s) in a tag other than answer or skip`)
+  if (m.sentenceSpans > 0) broken.push(`${m.sentenceSpans} whole sentence(s) in a tag other than answer, risk or skip`)
   const share = m.words === 0 ? 0 : m.coloredWords / m.words
   if (m.words >= SHARE_MIN_WORDS && share > limits.share) {
     broken.push(`${Math.round(share * 100)}% of the words colored (at most ${Math.round(limits.share * 100)}%)`)

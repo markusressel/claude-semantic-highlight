@@ -46,6 +46,7 @@ describe('measure', () => {
       colors: ['yellow', 'blue'],
       longest: 23,
       longestAnswer: 23,
+      longestRisk: 0,
       longestOther: 2,
       answerSentences: 1,
       sentenceSpans: 0,
@@ -154,7 +155,7 @@ describe('limitsBroken', () => {
     ].join('\n\n')
     expect(limitsBroken(live, 'normal')).toEqual([
       'a span of 15 words (at most 6)',
-      '5 whole sentence(s) in a tag other than answer or skip',
+      '5 whole sentence(s) in a tag other than answer, risk or skip',
     ])
     const fixed = [
       '{purple|Simplification:} average rate ≈ cwnd / RTT. Real rate is bursty.',
@@ -172,9 +173,18 @@ describe('limitsBroken', () => {
     expect(limitsBroken(live, 'normal', explain)).toEqual([
       'a span of 7 words (at most 6)',
       'an answer of 2 sentences (at most 1)',
-      '1 whole sentence(s) in a tag other than answer or skip',
+      '1 whole sentence(s) in a tag other than answer, risk or skip',
     ])
     expect(limitsBroken('{answer|Restart it.} Then {rule|Rule of thumb:} check the log.', 'normal', explain)).toEqual([])
+  })
+
+  test('a risk is one clause of up to 12 words, and a short question to the person is no sentence', async () => {
+    expect(limitsBroken('{risk|Risk: this deletes every backup older than a week.} Then go.', 'normal')).toEqual([])
+    expect(limitsBroken('{risk|Risk: this deletes every backup older than a week, including the ones on the second disk.}', 'normal')).toEqual([
+      'a risk of 16 words (at most 12)',
+    ])
+    expect(limitsBroken('Done. {you|Shall I push it now?}', 'normal')).toEqual([])
+    expect(limitsBroken('Done. {caveat|Is this really safe?}', 'normal')).toEqual(['1 whole sentence(s) in a tag other than answer, risk or skip'])
   })
 
   test('tags outside the scheme are drawn plain and reported', async () => {
