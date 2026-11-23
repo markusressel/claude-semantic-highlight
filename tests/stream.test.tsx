@@ -38,7 +38,11 @@ describe('showDelta', () => {
 })
 
 // Stands in for the settings hooks beneath: none, so the delta is shown as it comes.
-const engine = (on: On) => on('classic.MessageDisplay', () => ({}))
+// The session draws in a terminal.
+const engine = (on: On, surfaces: string[] = ['terminal']) => {
+  on('classic.MessageDisplay', () => ({}))
+  on('session.surfaces', () => ({ value: surfaces as never }))
+}
 
 const flush = ($: Engine, index: number, delta: string, final = false) =>
   $.classic.MessageDisplay({ turn_id: 't1', message_id: 'm1', index, final, delta })
@@ -70,6 +74,16 @@ test('a streaming reply shows colors, and the complete one is drawn from its ori
   const boxes = await ui.findAll({ type: 'Box' })
   expect(boxes.some(b => b.props.borderColor === PALETTE.red)).toBe(true)
   await ui.unmount()
+})
+
+test('a -p run or the SDK gets the text unchanged', async ($, on) => {
+  engine(on, [])
+  expect((await flush($, 0, 'The fix: {yellow|restart it}.\n', true)).displayContent).toBeUndefined()
+})
+
+test('a desktop surface gets the text unchanged', async ($, on) => {
+  engine(on, ['terminal', 'desktop'])
+  expect((await flush($, 0, 'The fix: {yellow|restart it}.\n', true)).displayContent).toBeUndefined()
 })
 
 test('a batch without tags is left as it is', async ($, on) => {

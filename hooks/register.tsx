@@ -107,6 +107,10 @@ export const register: Register = (on, options) => {
   // While a reply streams, show each batch of lines with its tags drawn in
   // terminal colors (removed with inline color off) and section lines dropped.
   on('classic.MessageDisplay', async ($, e, next) => {
+    // Only a terminal draws the colors. A `-p` run or the SDK prints the
+    // display text (2.1.330), and another surface would show the codes raw.
+    const surfaces = await $.session.surfaces()
+    if (surfaces.length === 0 || surfaces.some(s => s !== 'terminal')) return next(e)
     let stream = streams.get(e.message_id)
     if (!stream) {
       stream = { state: startStream(), raw: '', shown: '' }

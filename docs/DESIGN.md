@@ -51,6 +51,7 @@ These were settled between 2026-11-11 and 2026-11-23.
   - Once the reply is complete, the engine keeps the joined `displayContent` as the message's displayed text (app state, not the stored message), and `ui.render` gets that text, without tags. So the module keeps the original of each recent reply (the last 100), keyed by the shown text, and `ui.render` draws from it. After a reload of the mod that map is empty: replies already on screen keep their streamed look (ANSI colors, no section frames) until the session is resumed, where the engine shows the stored text again.
   - Fence and section state carry over between batches, per `message_id`, cleared on `final`. A span across two lines is not drawn, as in `parse()`.
   - Copies are unchanged: `/copy`, `/export` and ctrl+o work from the stored message.
+  - Only while the session draws on terminals alone. A `claude -p` run prints the display text, so the first version put ANSI codes into `-p` output (found on 2026-11-23 while comparing replies); a desktop or mobile surface would show them raw.
 - **Graceful failure.** If the hook throws or returns a bad tree, Claude Code draws its own version. Without the mod, the tags read as plain text.
 
 ## From Highlyt (highlyt.app)
