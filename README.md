@@ -1,17 +1,18 @@
 # semantic-highlight
 
-A Claude Code mod that lets the model color parts of its replies to carry meaning: the main point, things that belong together, things that must be kept apart. The model picks what each color means in each reply. The mod draws the colors in the transcript, in soft tones that are easy on the eyes.
+A Claude Code mod that lets the model color parts of its replies to carry meaning: the answer, a risk, what changed. What each color means is set by a scheme for the kind of conversation (coding, research, summary), so it stays the same from reply to reply. The mod draws the colors in the transcript, in soft tones that are easy on the eyes.
 
 Status: prototype, not published.
 
 ## How it works
 
-1. **Vocabulary.** A `prompt.compose` hook adds a short section to the system prompt. It teaches the syntax and the color names, with defaults but no fixed meanings (`src/vocabulary.ts`).
-2. **Renderer.** A `ui.render` hook on `AssistantMessage` parses the reply (`src/parse.ts`) and draws it:
+1. **Vocabulary.** A `prompt.compose` hook adds a section to the system prompt. It teaches the syntax, lists the schemes with their meanings, and gives the rules for using them (`src/vocabulary.ts`).
+2. **Schemes.** The active scheme is kept for the session. The model switches it with the tool `mcp__semantic-highlight__set_scheme`, and you switch it with `/highlight` (see below).
+3. **Renderer.** A `ui.render` hook on `AssistantMessage` parses the reply (`src/parse.ts`) and draws it:
    - Blocks without tags are left to Claude Code's own renderer, untouched.
    - Sections become a native `Markdown` inside a colored frame.
-   - Paragraphs with inline tags are drawn by the mod, which re-implements inline bold, italic, code and links for them.
-3. **Palette.** The model only names colors. The values live in `src/palette.ts`.
+   - Paragraphs with inline tags are drawn by the mod, which re-implements inline bold, italic, code and links for them. Red spans are drawn bold as well.
+4. **Palette.** The model only names colors. The values live in `src/palette.ts` and can be changed in the config.
 
 The stored message is never changed. ctrl+o shows the raw text, and without the mod the tags read as plain text.
 
@@ -27,7 +28,57 @@ The fix is {yellow|restart the service}.
 :::
 ```
 
-Colors: `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `gray`. Tags in code blocks and inline code are not drawn.
+Colors: `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `gray`. Tags in code blocks and inline code are not drawn. The legend line is needed only when a reply uses a color outside the scheme's meaning.
+
+## Schemes
+
+| Color | `coding` | `research` | `summary` |
+| --- | --- | --- | --- |
+| red | danger: irreversible, breaks something, security | refuted, or evidence against | a risk, objection or problem it raises |
+| orange | caution: needs care or a decision from the person | weak, mixed or disputed evidence | an open issue, not decided |
+| yellow | the key point or the answer | the key finding or the answer | the main point |
+| green | verified, done, works | strong evidence: meta-analysis, replicated, official | a decision or agreement |
+| teal | what changed | a definition or key term | an action item: who does what |
+| blue | a reference to look at: file, symbol, command, doc | a source or citation | a quote of, or pointer into, the source |
+| purple | unverified: an assumption or a guess | an open question or speculation | the author's opinion or claim, not established fact |
+| gray | aside, safe to skip | aside, safe to skip | detail, safe to skip |
+
+A session starts with the default scheme (`coding` unless the config says otherwise). The model switches when the kind of conversation changes and says so in one line.
+
+- `/highlight` shows the active scheme and what each color means.
+- `/highlight research` switches to another scheme.
+
+## Config
+
+Two optional files, laid over the built-in schemes in this order, later ones winning:
+
+- `~/.claude/semantic-highlight.json`, for all projects
+- `<project>/.claude/semantic-highlight.json`, for one project
+
+```json
+{
+  "defaultScheme": "research",
+  "palette": { "yellow": "#F0DF8C" },
+  "schemes": {
+    "coding": { "colors": { "teal": "your config, as opposed to the default" } },
+    "ops": {
+      "description": "running and debugging services in production",
+      "colors": {
+        "red": "outage or data loss",
+        "orange": "degraded",
+        "yellow": "the answer",
+        "green": "healthy",
+        "teal": "what changed",
+        "blue": "a host, service or dashboard",
+        "purple": "unverified",
+        "gray": "aside"
+      }
+    }
+  }
+}
+```
+
+Every field is optional. A scheme in the file changes the meanings it names and keeps the rest. A new scheme takes the `coding` meanings for any color it leaves out. Bad values are skipped and reported once in the transcript. The files are read again on each request, so a change applies to the next message. The model may suggest a change, and edits a file only after you agree.
 
 ## Development
 

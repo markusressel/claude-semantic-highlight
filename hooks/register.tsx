@@ -1,24 +1,79 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-import { PALETTE } from '../src/palette'
+import { activeScheme, chooseScheme, currentConfig, loadConfig } from '../src/config'
+import { BOLD_COLORS, type Palette } from '../src/palette'
 import { type Block, type Line, type Span, parse } from '../src/parse'
-import { VOCABULARY, VOCABULARY_ID } from '../src/vocabulary'
+import { describeScheme, schemeIds } from '../src/schemes'
+import { VOCABULARY_ID, buildVocabulary } from '../src/vocabulary'
 
 type Elements = ReturnType<EngineInterface['ui']['resolve']>
 
+const TOOL_NAME = 'set_scheme'
+const TOOL = 'mcp__semantic-highlight__set_scheme'
+const COMMAND = 'highlight'
+
 export const register: Register = on => {
-  // Teach the model the syntax. Added last, after the cache boundary.
+  on('session.start', async ($, e, next) => {
+    const { config } = await loadConfig($)
+    await $.tool.register({
+      name: TOOL_NAME,
+      description:
+        'Switches the semantic-highlight scheme: what each color means in your replies from now on. ' +
+        'Call it when the kind of conversation changes. The schemes are listed under "Semantic highlighting" in the system prompt.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          scheme: { type: 'string', description: `The scheme's id, e.g. ${schemeIds(config).join(', ')}.` },
+        },
+        required: ['scheme'],
+      },
+      isDeferred: false,
+    })
+    await $.command.register({
+      name: COMMAND,
+      description: 'Show the highlight scheme and its colors, or switch to another scheme',
+      argumentHint: '[scheme]',
+    })
+    return next(e)
+  })
+
+  // Teach the model the syntax and the schemes. Added last, after the cache boundary.
   on('prompt.compose', async ($, e, next) => {
     const result = await next(e)
     if (e.surfaces.length === 0) return result
 
+    const { config, paths } = await loadConfig($)
     return {
       sections: [
         ...result.sections.filter(s => s.id !== VOCABULARY_ID),
-        { id: VOCABULARY_ID, text: VOCABULARY, scope: 'session' },
+        { id: VOCABULARY_ID, text: buildVocabulary({ config, tool: TOOL, paths }), scope: 'session' },
       ],
     }
   })
+
+  on('tool.call', { tool: TOOL }, async ($, e) => {
+    const { config } = await loadConfig($)
+    const id: unknown = e.scheme
+    if (typeof id !== 'string' || !config.schemes[id]) {
+      return { deny: `No scheme named ${JSON.stringify(id)}. Schemes: ${schemeIds(config).join(', ')}.` }
+    }
+    await chooseScheme($, id)
+    return { result: `Switched. ${describeScheme(config, id)}` }
+  }).catch(() => ({ deny: 'semantic-highlight: switching the scheme failed.' }))
+
+  on('command.run', { command: COMMAND }, async ($, e) => {
+    const { config } = await loadConfig($)
+    const id = e.args.trim()
+    if (id === '') return { text: describeScheme(config, await activeScheme($, config)) }
+    if (!config.schemes[id]) {
+      return { text: `No scheme named "${id}". Schemes: ${schemeIds(config).join(', ')}.` }
+    }
+    await chooseScheme($, id)
+    return {
+      text: describeScheme(config, id),
+      context: [`The person switched the highlight scheme to ${id}. Use its meanings from now on.`],
+    }
+  }).catch(() => ({ text: 'semantic-highlight: the command failed.' }))
 
   // Draw the tags. A block without tags is left to the engine, untouched.
   on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => {
@@ -26,15 +81,16 @@ export const register: Register = on => {
     if (blocks.every(b => b.kind === 'markdown')) return next(e)
 
     const ui = $.ui.resolve(e)
+    const { palette } = currentConfig()
     return (
       <ui.Box flexDirection="column" gap={1}>
-        {blocks.map((b, i) => drawBlock(ui, b, `b${i}`))}
+        {blocks.map((b, i) => drawBlock(ui, palette, b, `b${i}`))}
       </ui.Box>
     )
   })
 }
 
-function drawBlock(ui: Elements, block: Block, id: string) {
+function drawBlock(ui: Elements, palette: Palette, block: Block, id: string) {
   const { Box, Markdown, Text } = ui
 
   switch (block.kind) {
@@ -44,7 +100,7 @@ function drawBlock(ui: Elements, block: Block, id: string) {
     case 'paragraph':
       return (
         <Box flexDirection="column">
-          {block.lines.map(line => drawLine(ui, line))}
+          {block.lines.map(line => drawLine(ui, palette, line))}
         </Box>
       )
 
@@ -54,11 +110,11 @@ function drawBlock(ui: Elements, block: Block, id: string) {
           flexDirection="column"
           gap={1}
           borderStyle="round"
-          borderColor={PALETTE[block.color]}
+          borderColor={palette[block.color]}
           paddingX={1}
         >
           {block.blocks.length > 0 ? (
-            block.blocks.map((b, i) => drawBlock(ui, b, `${id}.${i}`))
+            block.blocks.map((b, i) => drawBlock(ui, palette, b, `${id}.${i}`))
           ) : (
             <Text> </Text>
           )}
@@ -67,23 +123,25 @@ function drawBlock(ui: Elements, block: Block, id: string) {
   }
 }
 
-function drawLine(ui: Elements, line: Line) {
+function drawLine(ui: Elements, palette: Palette, line: Line) {
   const { Text } = ui
   return (
     <Text bold={line.isHeading}>
       {line.prefix}
-      {line.spans.map(span => drawSpan(ui, span))}
+      {line.spans.map(span => drawSpan(ui, palette, span))}
     </Text>
   )
 }
 
-function drawSpan(ui: Elements, span: Span) {
+function drawSpan(ui: Elements, palette: Palette, span: Span) {
   const { Text } = ui
-  const color = span.color ? PALETTE[span.color] : span.code ? 'permission' : undefined
+  const color = span.color ? palette[span.color] : span.code ? 'permission' : undefined
+  // Some colors are drawn bold as well, so they don't rest on hue alone.
+  const bold = span.bold || (span.color !== undefined && BOLD_COLORS.has(span.color))
   return (
     <Text
       color={color}
-      bold={span.bold}
+      bold={bold}
       italic={span.italic}
       underline={span.href !== undefined}
     >

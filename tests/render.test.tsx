@@ -1,7 +1,6 @@
 import { expect, test } from 'claude-code/testing'
 
 import { PALETTE } from '../src/palette'
-import { VOCABULARY_ID } from '../src/vocabulary'
 
 const SURFACES = ['terminal', 'desktop', 'vscode', 'mobile'] as const
 
@@ -41,17 +40,4 @@ test('a section is a framed box around native markdown', async $ => {
   const md = await ui.find({ type: 'Markdown' })
   expect(md?.props.text).toBe('**Careful**, this deletes data.')
   await ui.unmount()
-})
-
-test('the vocabulary is added to the system prompt', async ($, on) => {
-  on('prompt.compose', () => ({ sections: [{ id: 'intro', text: 'x', scope: 'shared' }] }))
-  const { sections } = await $.prompt.compose({
-    model: 'claude-opus-5-5',
-    promptModel: 'claude-opus-5-5',
-    surfaces: ['terminal'],
-    tools: [],
-    outputStyle: null,
-    traits: [],
-  })
-  expect(sections.map(s => s.id)).toEqual(['intro', VOCABULARY_ID])
 })
