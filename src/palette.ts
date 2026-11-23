@@ -11,7 +11,7 @@ export const PALETTE = {
   yellow: '#F0DF8C',
   green: '#A7E4A0',
   teal: '#88E0DC',
-  blue: '#9AC9FA',
+  blue: '#59C8E8', // not #9AC9FA: too close to inline code (#B1B9F9), see docs/DESIGN.md
   purple: '#D7B3F3',
   gray: '#ABABAB',
 } as const

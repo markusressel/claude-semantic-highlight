@@ -71,9 +71,18 @@ background).
 | yellow    | `#F0DF8C` |                 85.0 |                 86.8 |              12.4:1 | Spans, longest allowed   |
 | green     | `#A7E4A0` |                 79.1 |                 80.9 |              11.3:1 | Spans                    |
 | teal      | `#88E0DC` |                 76.9 |                 78.8 |              10.9:1 | Spans                    |
-| blue      | `#9AC9FA` |                 69.5 |                 71.3 |               9.6:1 | Short spans              |
+| blue      | `#59C8E8` |                 63.8 |                 65.6 |               8.6:1 | Short spans (see note)   |
 | purple    | `#D7B3F3` |                 67.3 |                 69.1 |               9.2:1 | Short spans              |
 | gray      | `#ABABAB` |                 54.9 |                 56.8 |               7.3:1 | De-emphasized asides     |
+
+Note on blue (changed 2026-11-23, after this report): the report proposed `#9AC9FA` (OKLCH 0.82 0.085 250).
+In the live test it looked nearly the same as Claude Code's inline code color (theme key `permission`, `#B1B9F9` in
+the dark theme, measured in a screenshot): ΔE_OK 4.7 under normal vision. It was replaced by `#59C8E8` (OKLCH
+0.78 0.11 220), ΔE_OK 10.2 from inline code. Its worst-case separation from the other colors also improved
+(blue/purple 1.4 to 2.7, teal/blue 4.4 to 6.6, green/blue 5.7 to 10.6); blue/gray dropped from 11.0 to 8.4. Under
+simulated tritanopia every light blue stays close to `#B1B9F9` (worst case 2.6), so blue should not sit next to
+inline code to mark a difference. The numbers come from `tools/palette-check.py`; the pairwise list in Appendix A
+is for the original blue.
 
 Notes:
 

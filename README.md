@@ -96,4 +96,6 @@ Needs Claude Code and `just`. TypeScript runs through `npx`, so there is nothing
 | `just test` | runs `claude plugin test .` on `tests/*.test.ts(x)` |
 | `just check` | runs all of the above |
 
+`tools/palette-check.py` checks the palette in `src/palette.ts`: contrast, separation under color vision deficiency, and distance from the inline code color (`--search <color>` ranks candidates). It needs only Python 3 and is not part of the mod.
+
 `docs/DESIGN.md` holds the design decisions and open questions. `docs/RESEARCH.md` holds the research on readability and highlighting.
