@@ -500,6 +500,34 @@ replies per arm by eye.
 
 Estimated work: 1-2 days for the prompts and the three tools.
 
+### Stage 1: built (2026-11-23)
+
+- `evals/prompts/` (16 dev) and `evals/holdout/` (8), frontmatter as above, code pasted into the prompts (no fixtures needed yet).
+- `tools/eval-vocab.mts`, `tools/eval.mts`, `tools/eval-report.mts`, and the `just eval`, `eval-aa`, `eval-holdout` and `eval-report` recipes.
+- Differences from the plan: raw replies are cached in `~/.cache/sh-compare-eval/raw/`, outside the plugin folder (the engine hashes it). `evals/results/*.jsonl` holds one line per reply, measures only, no reply text, and is committed with `evals/history.jsonl`. Each line records the enabled plugins and their versions.
+- The topic check found "service" in the vocabulary's examples; generic words like it are on an ignore list in `tools/eval.mts`.
+- **Tags in table cells** (the open question): `src/measure.ts` counts them as the renderer colors them, since both use `parse()`. But the renderer draws a table with a tag in it as plain lines (the `| --- |` row shows), not as a table. `measure()` now reports such rows as `tableTags`, and the report as "tags in a table". 2.5-3.8% of replies in the A/A run. Not fixed yet.
+
+**A/A on Sonnet 5.5** (16 × 5 per arm, the vocabulary of a198a01, `normal`, `colorBlindSafe: false`; $2.41 for 160 replies, about $0.015 each, far below the estimate):
+
+| Metric | Arm A | Arm B | 95% CI of the difference (noise floor) |
+| --- | --- | --- | --- |
+| breaks any rule | 72.5% | 70.0% | −10.0 .. +6.3 pt |
+| whole sentence in a role | 48.8% | 52.5% | −6.3 .. +15.0 pt |
+| role span too long | 38.7% | 40.0% | −6.3 .. +7.5 pt |
+| answer too long | 11.3% | 8.8% | −13.8 .. +8.8 pt |
+| too many colors | 20.0% | 25.0% | −3.8 .. +13.8 pt |
+| colored heading | 5.0% | 3.8% | −6.3 .. +3.8 pt |
+| minimum met (>15 lines) | 94.6% | 86.7% | −25.0 .. +1.3 pt |
+| tags drawn plain or unknown | 12.5% | 8.8% | −8.8 .. +1.3 pt |
+| colored share | 10.0% | 9.9% | −1.4 .. +1.2 pt |
+| words | 363 | 358 | −12 .. +3 |
+| output tokens | 1,297 | 1,266 | −71 .. +5 |
+
+- The noise is smaller than planned: about ±10-15 points on the rule rates, not ±22. A change of 15 points on one rule is visible at 16 × 5.
+- **The current vocabulary already breaks both guardrails**: the minimum holds in 87-95% of long replies (misses on the summary prompts and the migration plan), and 9-13% of replies use a tag the scheme doesn't have (`caveat` under `summary`, `rule` and `caveat` under `research`, slots `b`/`c` left without a color). The guardrails are read relative to this baseline until a version reaches them.
+- Cost per reply is not comparable within one run: the arm run first writes the prompt cache.
+
 ### Stage 2: the LLM judge (week 2)
 
 1. `tools/label.mts`: the labelling CLI; label 100 spans and 30 replies for missed risks (25 minutes).

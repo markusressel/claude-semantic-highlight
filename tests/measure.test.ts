@@ -54,6 +54,7 @@ describe('measure', () => {
       words: 69,
       coloredWords: 37,
       coloredHeadings: 1,
+      tableTags: 0,
       sections: 0,
       lines: 8,
     })
@@ -65,6 +66,11 @@ describe('measure', () => {
 
   test('a span with markdown inside counts once', async () => {
     expect(measure('A {red|**very** risky} step.').spans).toBe(1)
+  })
+
+  test('table rows with tags are counted', async () => {
+    const table = '| Thing | Speed |\n| --- | --- |\n| {teal|Redis} | fast |\n| {purple|Postgres} | {yellow|slow} |'
+    expect(measure(table)).toMatchObject({ tableTags: 2, spans: 3 })
   })
 
   test('lines and words in code blocks do not count', async () => {

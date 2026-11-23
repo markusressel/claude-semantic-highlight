@@ -62,6 +62,8 @@ export type Measure = {
   coloredWords: number
   /** Heading lines (`#`, or wholly bold) that hold a tag. */
   coloredHeadings: number
+  /** Table rows that hold a tag: the renderer draws such a table as plain lines, not as a table. */
+  tableTags: number
   /** Sections, at any depth. */
   sections: number
   /** Non-blank lines outside code blocks. */
@@ -85,6 +87,7 @@ export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = 
     words,
     coloredWords: 0,
     coloredHeadings: 0,
+    tableTags: 0,
     sections: 0,
     lines,
   }
@@ -120,6 +123,7 @@ export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = 
     }
     close()
     if (isHeading && line.spans.some(s => s.color)) result.coloredHeadings++
+    if (/^\s*\|/.test(line.prefix + (line.spans[0]?.text ?? '')) && line.spans.some(s => s.color)) result.tableTags++
   }
 
   const visit = (blocks: Block[]) => {
