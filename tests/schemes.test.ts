@@ -153,7 +153,7 @@ describe('schemes', () => {
 describe('buildVocabulary', () => {
   test('lists the fixed roles, the default scheme in full, the others by name, the tool and both config paths', async () => {
     const text = vocabulary()
-    expect(text).toContain('- answer = the answer or key point: one phrase, or one short sentence of up to about 20 words.')
+    expect(text).toContain('- answer = the one sentence a reader needs if they read nothing else.')
     expect(text).toContain('- risk = irreversible, breaks something, or security: the cue and the danger in one clause')
     expect(text).toContain('- skip = detail a reader can skip')
     expect(text).toContain('The session starts with the scheme `coding`')

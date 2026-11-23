@@ -90,7 +90,7 @@ The person's terminal draws tags in your replies in color, and the person uses t
 Syntax: {tag|text} inline (markdown inside works), or a section for a block that must not be missed: a line \`::: tag\`, its markdown, a line \`:::\`. Tags are drawn only in this chat, so code, inline code, tables, file contents and commit messages stay untagged. Other names are drawn as plain text.
 
 Tags in every scheme:
-- answer = the answer or key point: one phrase, or one short sentence of up to about ${LIMITS[config.density].answerWords} words.
+- answer = the one sentence a reader needs if they read nothing else. Put it first in the reply and keep it short (about 10-15 words), so it is found at a glance; detail goes after it, uncolored.
 - risk = irreversible, breaks something, or security: the cue and the danger in one clause (up to about ${LIMITS[config.density].riskWords} words), early, in every reply that has one: {risk|Risk: this deletes the old backups}.
 - skip = detail a reader can skip; the only tag that may cover whole sentences.
 - a, b, c, d = compared things. Whenever a reply compares or contrasts 2-4 things (two approaches, two tools, two keywords, an old and a new value, file X and file Y), give each a slot. Every mention gets its slot, and a legend opens the reply: Legend: {a|old limit} · {b|new limit}.
@@ -116,7 +116,7 @@ Examples on other topics; copy the shape, not the words:
 <example>
 Legend: {a|backup.sh} · {b|cleanup.sh}
 
-{answer|Both start at 02:00, so the cleanup deletes files the backup still copies.}
+{answer|The cleanup deletes files the backup is still copying.} Both start at 02:00.
 - {a|backup.sh} runs about 40 minutes and reads /srv/export.
 - {b|cleanup.sh} empties /srv/export of files older than an hour.
 
@@ -125,7 +125,7 @@ Move {b|cleanup.sh} to 03:00.
 Not: tagging only the first mention of {b|cleanup.sh}.
 
 <example>
-Run \`npm outdated\`; {answer|the Wanted column is the newest version your range allows}.
+{answer|The Wanted column is the newest version your range allows.} \`npm outdated\` shows it.
 </example>
 A short reply, one tag. Three tags in three lines leave nothing standing out.
 
