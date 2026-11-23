@@ -35,9 +35,9 @@ export type Span = {
   href?: string
 }
 
-const FENCE = /^\s{0,3}(`{3,}|~{3,})/
-const SECTION_OPEN = /^\s{0,3}:::\s*([a-z]+)\s*$/
-const SECTION_CLOSE = /^\s{0,3}:::\s*$/
+export const FENCE = /^\s{0,3}(`{3,}|~{3,})/
+export const SECTION_OPEN = /^\s{0,3}:::\s*([a-z]+)\s*$/
+export const SECTION_CLOSE = /^\s{0,3}:::\s*$/
 const INLINE_TAG = /\{([a-z]+)\|/g
 
 /** Whether the text holds any tag this parser would draw. */
@@ -257,6 +257,14 @@ export function parseInline(text: string, style: Style = {}): Span[] {
 
 /** The line with each inline tag replaced by its content; code spans are left alone. */
 export function stripInlineTags(line: string): string {
+  return replaceInlineTags(line, (_, inner) => inner)
+}
+
+/**
+ * The line with each inline tag replaced by `wrap(color, content)`, inner
+ * tags first; code spans and unclosed or unknown tags are left alone.
+ */
+export function replaceInlineTags(line: string, wrap: (color: ColorName, inner: string) => string): string {
   let out = ''
   let i = 0
   while (i < line.length) {
@@ -272,7 +280,7 @@ export function stripInlineTags(line: string): string {
     if (tag && isColorName(tag[1]!)) {
       const close = findClose(line, i + tag[0].length, '}')
       if (close !== -1) {
-        out += stripInlineTags(line.slice(i + tag[0].length, close))
+        out += wrap(tag[1], replaceInlineTags(line.slice(i + tag[0].length, close), wrap))
         i = close + 1
         continue
       }

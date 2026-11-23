@@ -12,7 +12,8 @@ Status: prototype, not published.
    - Blocks without tags are left to Claude Code's own renderer, untouched.
    - Sections become a native `Markdown` inside a colored frame.
    - Paragraphs with inline tags are drawn by the mod, which re-implements inline bold, italic, code and links for them. Red spans are drawn bold as well while `colorBlindSafe` is on.
-4. **Palette.** The model only names colors. The values live in `src/palette.ts` and can be changed in the config.
+4. **Streaming.** While a reply streams, Claude Code draws it itself, so a `classic.MessageDisplay` hook shows each batch of lines with its tags as terminal colors and the section lines dropped (`src/stream.ts`). Once the reply is complete, the renderer above takes over.
+5. **Palette.** The model only names colors. The values live in `src/palette.ts` and can be changed in the config.
 
 The stored message is never changed. Without the mod, the tags read as plain text.
 

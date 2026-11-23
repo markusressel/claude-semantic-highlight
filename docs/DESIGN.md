@@ -38,6 +38,12 @@ These were settled between 2026-11-11 and 2026-11-23.
 - **Tagged paragraphs are one `Text` each**, lines joined by `\n`, spans nested: the drawing closest to a native wrapped paragraph.
 - **Inline color can be turned off** (`inlineColor` in plugin.json `userConfig`, a row in `/config`). Off, the tags are removed and the engine draws the paragraphs natively; colored sections keep their frame.
 - **Sections use a thin `round` border.** Checked live on 2026-11-22: it reads as thin, which is fine.
+- **While a reply streams, the tags are drawn as terminal colors** (`classic.MessageDisplay`, `src/stream.ts`). `ui.render` sees a block only once it is complete; before, Claude Code drew the raw `{yellow|...}` and `::: color` lines. Checked in the 2.1.330 engine and with a probe mod on 2026-11-23:
+  - The event fires for a hooks module's `classic.MessageDisplay` hook, once per batch of new whole lines, with the same `message_id` on every batch. `displayContent` replaces that batch only, not what was shown before it.
+  - ANSI SGR colors in `displayContent` are drawn, not stripped or escaped. So each batch shows its inline tags in 24-bit palette colors (red bold with `colorBlindSafe`), and drops the `::: color` and closing `:::` lines; fences and inline code are left alone, as in `parse()`. With `inlineColor` off the tags are removed instead.
+  - Once the reply is complete, the engine keeps the joined `displayContent` as the message's displayed text (app state, not the stored message), and `ui.render` gets that text, without tags. So the module keeps the original of each recent reply (the last 100), keyed by the shown text, and `ui.render` draws from it. After a reload of the mod that map is empty: replies already on screen keep their streamed look (ANSI colors, no section frames) until the session is resumed, where the engine shows the stored text again.
+  - Fence and section state carry over between batches, per `message_id`, cleared on `final`. A span across two lines is not drawn, as in `parse()`.
+  - Copies are unchanged: `/copy`, `/export` and ctrl+o work from the stored message.
 - **Graceful failure.** If the hook throws or returns a bad tree, Claude Code draws its own version. Without the mod, the tags read as plain text.
 
 ## From Highlyt (highlyt.app)

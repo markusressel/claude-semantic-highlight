@@ -4,6 +4,7 @@ import { activeScheme, chooseScheme, currentConfig, loadConfig } from '../src/co
 import { BOLD_COLORS, type Palette } from '../src/palette'
 import { type Block, type Span, parse } from '../src/parse'
 import { describeScheme, schemeIds } from '../src/schemes'
+import { type StreamState, showDelta, startStream } from '../src/stream'
 import { VOCABULARY_ID, buildVocabulary } from '../src/vocabulary'
 
 type Elements = ReturnType<EngineInterface['ui']['resolve']>
@@ -11,6 +12,24 @@ type Elements = ReturnType<EngineInterface['ui']['resolve']>
 const TOOL_NAME = 'set_scheme'
 const TOOL = 'mcp__semantic-highlight__set_scheme'
 const COMMAND = 'highlight'
+
+/** The replies streaming now, by `message_id`. */
+const streams = new Map<string, { state: StreamState; raw: string; shown: string }>()
+
+/**
+ * The text of recent replies, by the text the engine kept on screen for them.
+ * Once a reply is complete the engine shows the joined `displayContent`, and
+ * `ui.render` gets that text, without tags: it draws the reply from its
+ * original here.
+ */
+const originals = new Map<string, string>()
+const ORIGINALS_KEPT = 100
+
+function rememberOriginal(shown: string, raw: string) {
+  originals.delete(shown)
+  originals.set(shown, raw)
+  if (originals.size > ORIGINALS_KEPT) originals.delete(originals.keys().next().value!)
+}
 
 export const register: Register = (on, options) => {
   // The `inlineColor` option in plugin.json. Off: sections only.
@@ -78,9 +97,31 @@ export const register: Register = (on, options) => {
     }
   }).catch(() => ({ text: 'semantic-highlight: the command failed.' }))
 
+  // While a reply streams, show each batch of lines with its tags drawn in
+  // terminal colors (removed with inline color off) and section lines dropped.
+  on('classic.MessageDisplay', async ($, e, next) => {
+    let stream = streams.get(e.message_id)
+    if (!stream) {
+      stream = { state: startStream(), raw: '', shown: '' }
+      streams.set(e.message_id, stream)
+    }
+    const { palette, colorBlindSafe } = currentConfig()
+    const delta = showDelta(stream.state, e.delta, inline ? { palette, isRedBold: colorBlindSafe } : null)
+    const result = await next(delta === e.delta ? e : { ...e, delta })
+    const shown = result.displayContent ?? delta
+    stream.raw += e.delta
+    stream.shown += shown
+    if (e.final) {
+      streams.delete(e.message_id)
+      if (stream.shown !== stream.raw) rememberOriginal(stream.shown.trim(), stream.raw)
+    }
+    return shown === e.delta ? result : { ...result, displayContent: shown }
+  })
+
   // Draw the tags. A block without tags is left to the engine, untouched.
   on('ui.render', { component: 'AssistantMessage' }, ($, e, next) => {
-    const blocks = parse(e.props.text, { inline })
+    const original = originals.get(e.props.text.trim())
+    const blocks = parse(original ?? e.props.text, { inline })
     if (blocks.every(b => b.kind === 'markdown')) {
       // With inline color off, the engine draws the text with its tags removed.
       const text = blocks.map(b => b.text).join('\n\n')
