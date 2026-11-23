@@ -38,6 +38,8 @@ type Row = {
   plainTags: number
   plainSlots?: number
   evictedRoles?: number
+  notChecked?: boolean
+  scheme: string
   names: string[]
   broken: string[]
 }
@@ -89,6 +91,8 @@ const METRICS: Metric[] = [
   { name: 'tags drawn plain or unknown', of: r => +(r.plainTags > 0), percent: true, min: 0.15, guard: m => m <= 0.02 },
   { name: 'slots drawn plain', of: r => +((r.plainSlots ?? 0) > 0), percent: true, min: 0.15 },
   { name: 'roles drawn plain for a slot', of: r => +((r.evictedRoles ?? 0) > 0), percent: true, min: 0.15 },
+  { name: '"Not checked" in explanations', of: r => (r.scheme === 'explain' ? +!!r.notChecked : undefined), percent: true, min: 0.15 },
+  { name: '"Not checked" elsewhere', of: r => (r.scheme === 'explain' ? undefined : +!!r.notChecked), percent: true, min: 0.15 },
   { name: 'risk tagged (risk prompts)', of: r => (r.expects.includes('risk') ? +(r.names.includes('risk') || r.names.includes('red')) : undefined), percent: true, min: 0.15 },
   { name: 'slots used (comparisons)', of: r => (r.expects.includes('slots') ? +r.names.some(n => SLOTS.includes(n)) : undefined), percent: true, min: 0.15 },
   { name: 'tags in short replies', of: r => (r.long ? undefined : r.spans + r.sections), min: 1 },

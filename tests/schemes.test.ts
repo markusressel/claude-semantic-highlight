@@ -206,7 +206,7 @@ describe('buildVocabulary', () => {
     expect(text).toContain('{guess|...} and {caveat|...} cover the whole doubtful claim, one sentence at most')
     expect(text).toContain('{verified|...} only for what you checked in this session')
     expect(text).toContain('{caveat|Not checked:}')
-    expect(text).toContain('Not in explanations, and not in replies under about 15 lines.')
+    expect(text).toContain('the Windows path. Not in explanations.')
     const summary = vocabulary(mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { defaultScheme: 'summary' } }]).config)
     expect(summary).toContain('{opinion|...} cover the whole doubtful claim')
     expect(summary).not.toContain('{verified|')

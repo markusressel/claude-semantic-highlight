@@ -94,7 +94,7 @@ export function buildVocabulary({ config, tool, paths }: VocabularyInput): strin
       ? `- ${doubt.map(n => `{${n}|...}`).join(' and ')} cover the whole doubtful claim, one sentence at most, with a hedge in words (an exception to the label rule): {${doubt[0]}|I haven't run this, so the flag may be named differently}.`
       : '',
     has('verified') ? '- {verified|...} only for what you checked in this session, naming the check: {verified|Tests pass} after `npm test`.' : '',
-    `- Only after edits, commands, a review or research, end with one line on what you left unchecked or out: ${has('caveat') ? '{caveat|Not checked:}' : 'Not checked:'} the Windows path. Not in explanations, and not in replies under about 15 lines.`,
+    `- Only after edits, commands, a review or research, end with one line on what you left unchecked or out: ${has('caveat') ? '{caveat|Not checked:}' : 'Not checked:'} the Windows path. Not in explanations.`,
   ]
     .filter(Boolean)
     .join('\n')
