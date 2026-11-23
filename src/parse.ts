@@ -45,7 +45,16 @@ export function hasTags(text: string): boolean {
   return parse(text).some(b => b.kind !== 'markdown')
 }
 
-export function parse(text: string): Block[] {
+export type ParseOptions = {
+  /**
+   * False: inline tags are removed and their paragraphs stay markdown, for
+   * the native renderer. Sections are kept. Default true.
+   */
+  inline?: boolean
+}
+
+export function parse(text: string, options: ParseOptions = {}): Block[] {
+  const inline = options.inline ?? true
   const lines = text.split('\n')
   const blocks: Block[] = []
   let markdown: string[] = []
@@ -62,7 +71,9 @@ export function parse(text: string): Block[] {
 
   const flushParagraph = () => {
     if (paragraph.length === 0) return
-    if (paragraph.some(hasInlineTag)) {
+    if (!inline) {
+      markdown.push(...paragraph.map(stripInlineTags))
+    } else if (paragraph.some(hasInlineTag)) {
       flushMarkdown()
       blocks.push({ kind: 'paragraph', lines: paragraph.map(parseLine) })
     } else {
@@ -94,7 +105,7 @@ export function parse(text: string): Block[] {
       flushMarkdown()
       const end = findSectionEnd(lines, i + 1)
       const inner = lines.slice(i + 1, end).join('\n')
-      blocks.push({ kind: 'section', color: open[1], blocks: parse(inner) })
+      blocks.push({ kind: 'section', color: open[1], blocks: parse(inner, options) })
       i = end
       continue
     }
@@ -242,6 +253,34 @@ export function parseInline(text: string, style: Style = {}): Span[] {
 
   if (plain) spans.push({ ...style, text: plain })
   return spans
+}
+
+/** The line with each inline tag replaced by its content; code spans are left alone. */
+export function stripInlineTags(line: string): string {
+  let out = ''
+  let i = 0
+  while (i < line.length) {
+    if (line[i] === '`') {
+      const end = line.indexOf('`', i + 1)
+      if (end !== -1) {
+        out += line.slice(i, end + 1)
+        i = end + 1
+        continue
+      }
+    }
+    const tag = /^\{([a-z]+)\|/.exec(line.slice(i))
+    if (tag && isColorName(tag[1]!)) {
+      const close = findClose(line, i + tag[0].length, '}')
+      if (close !== -1) {
+        out += stripInlineTags(line.slice(i + tag[0].length, close))
+        i = close + 1
+        continue
+      }
+    }
+    out += line[i]
+    i++
+  }
+  return out
 }
 
 /** The index of `close` that ends a tag opened before `from`, skipping nested tags and code. */

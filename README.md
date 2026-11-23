@@ -80,6 +80,10 @@ Two optional files, laid over the built-in schemes in this order, later ones win
 
 Every field is optional. A scheme in the file changes the meanings it names and keeps the rest. A new scheme takes the `coding` meanings for any color it leaves out. Bad values are skipped and reported once in the transcript. The files are read again on each request, so a change applies to the next message. The model may suggest a change, and edits a file only after you agree.
 
+## Options
+
+`paragraphs` (in `/config`): how paragraphs with inline color are drawn. `paragraph` (default) draws one text block per paragraph, `line-wrap` and `line` one per line, and `plain` turns inline color off (tags are removed, sections keep their frame). These exist to find the drawing that copies whole; see `docs/DESIGN.md`.
+
 ## Development
 
 Needs Claude Code and `just`. TypeScript runs through `npx`, so there is nothing to install.
