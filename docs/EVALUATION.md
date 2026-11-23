@@ -564,6 +564,31 @@ It lives on the branch `vocab-b` (ade974e), **not adopted**.
 
 Next try, if any: keep B2, and give the answer a short example of a 10-15 word answer (all three examples now have answers of 11-14 words, but the rule says "up to about 20").
 
+### Variant B3 against A, and C against B2 (2026-11-23, Sonnet 5.5, 16 × 5)
+
+**B3** = B2 with the answer as "the one sentence a reader needs if they read nothing else", first in the reply, about 10-15 words, detail after it uncolored; the example answers are one short sentence each (branch `vocab-b`, 921c826).
+
+| Metric | A | B2 | B3 | Noise (A/A) |
+| --- | --- | --- | --- | --- |
+| breaks any rule | 58.8% | 57.5% | 62.5% | ±20 pt |
+| whole sentence in a role | 35.0% | 8.8% | **12.5%** (real) | ±20 pt |
+| role span too long | 33.8% | 16.3% | 12.5% | ±12.5 pt |
+| answer too long | 11.3% | 26.3% | **31.3%** (real, worse) | ±13.8 pt |
+| tags drawn plain or unknown | 12.5% | 6.3% | 15.0% | ±8.8 pt |
+| words | 363 | 353 | 334 | ±12 |
+
+- Multi-sentence answers fall (B2 13, B3 6, A 3), but single answers of 21-25 words rise (B2 18, B3 23, A 6). The answer opens the reply in 61 of 80.
+- Slots drawn plain in 12 replies: B's replies use more roles, which take the free colors before the slots get any. A rendering question as much as a vocabulary one: the slots could take precedence over roles, or the color limit could count roles first.
+- Not adopted. Answer length is the open problem of B; the renderer already colors only the first sentence, so what is left is long single sentences.
+
+**C** = B2 plus the trust rules of docs/RESEARCH.md R2.7 (branch `vocab-c`, 35b682e). It changes what replies say, so Markus decides.
+- A "Not checked:" line in 31 of 80 replies (0 in B2), most "answered from memory, not a fresh search" or "reviewed only the pasted diff". Useful in research replies, noise in the short consensus reply.
+- Doubt spans that hold a whole claim: 3 to 31, as asked. measure.ts counts them as whole sentences, so "whole sentence in a role" rises from 8.8% to 32.5% and "role span too long" from 16% to 39%. Adopting C means exempting guess and caveat claims in measure.ts.
+- Words 353 to 359, output tokens +54: no growth (both noise). Minimum met 93% to 98%.
+- Whether answers are better grounded needs the stage 2 judge. `verified` didn't occur in either arm: the eval has no session work.
+
+Cost of steps 1-4: about $7.50 (A/A $2.41, B $1.19, B2 $1.20, C $1.30, B3 $1.30).
+
 ### Stage 2: the LLM judge (week 2)
 
 1. `tools/label.mts`: the labelling CLI; label 100 spans and 30 replies for missed risks (25 minutes).

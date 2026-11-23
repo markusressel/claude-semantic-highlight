@@ -64,7 +64,7 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0
 
 // Words in the vocabulary's examples that an eval prompt must not share (docs/EVALUATION.md, "Overfitting").
 const COMMON = new Set(
-  'about after again also answer because before being between both could does each from have here into just like more most must only other over same should some such than that their them then there these they this those through very what when where which while with would your yours this reply text tags thing things legend label rule thumb risk caveat example point service restart check works call full column hand every open image evidence holds version'.split(
+  'about after again also answer because before being between both could does each from have here into just like more most must only other over same should some such than that their them then there these they this those through very what when where which while with would your yours this reply text tags thing things legend label rule thumb risk caveat example point service restart check works call full column hand every open image evidence holds version pass haven named differently tests copying wanted'.split(
     ' ',
   ),
 )
