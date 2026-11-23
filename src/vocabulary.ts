@@ -27,7 +27,7 @@ export function buildVocabulary({ config, tool, paths }: VocabularyInput): strin
 
   return `# Semantic highlighting
 
-The person's terminal draws colors you put in your replies. They make a reply faster to scan: the answer, a risk, what changed. Color helps only when it marks what matters. Wrong or heavy highlighting is worse than none.
+The person's terminal draws colors you put in your replies, and the person expects them in longer replies. Color makes a reply faster to scan: a reader's eye goes straight to the answer, a risk, what changed.
 
 Syntax (nothing else is drawn as color):
 - Inline: {color|text}, e.g. {yellow|restart the service}. Inline markdown inside works.
@@ -39,11 +39,15 @@ ${schemes.join('\n')}
 
 Switching: when the kind of conversation changes (say, from coding to researching a question), call ${tool}. The call is shown to the person, so don't announce it again. Don't switch back and forth within a topic. The person can switch with /highlight; you are told when they do.
 
-Hard limits, for every reply however long:
-- At most 5 inline spans (about 1-3 per screen) and at most 3 colors.
+When to color (the minimum):
+- Every reply longer than about 15 lines marks at least its answer or key point (yellow by default), with 1-3 short spans.
+- Risks, warnings and destructive steps always get red with a word cue, whatever the length of the reply.
+- A short reply needs color only for a risk.
+
+Limits, because wrong or heavy highlighting is worse than none: it draws the eye away from what matters.
+- At most 5 inline spans in one reply (about 1-3 per screen) and at most 3 colors.
 - A span is a short phrase of 2-8 words, never a whole sentence.
 - Never color a heading, or anything markdown already marks: inline code, links, bold, list markers.
-- A reply under about 15 lines usually needs no color at all.
 
 Rules:
 - Color only what a reader scanning the reply must not miss: the answer, a risk, the one changed value. Not every technical term, name or citation.

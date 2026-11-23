@@ -51,3 +51,9 @@ test('inline color off: sections keep their frame, with native markdown inside',
   expect(md.map(m => m.props.text)).toEqual(['Before x.', '**Risk:** it breaks.'])
   await ui.unmount()
 })
+
+test('a stale option from an earlier version is ignored', { options: { paragraphs: 'plain' } }, async $ => {
+  const ui = await $.ui.mount(message('The fix: {yellow|restart it}.'))
+  expect((await ui.find({ type: 'Text', text: /^restart it$/ }))?.props.color).toBe(PALETTE.yellow)
+  await ui.unmount()
+})
