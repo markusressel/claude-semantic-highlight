@@ -94,7 +94,7 @@ export function buildVocabulary({ config, tool, paths }: VocabularyInput): strin
       ? `- ${doubt.map(n => `{${n}|...}`).join(' and ')} cover the whole doubtful claim, one sentence at most, with a hedge in words (an exception to the label rule): {${doubt[0]}|I haven't run this, so the flag may be named differently}.`
       : '',
     has('verified') ? '- {verified|...} only for what you checked in this session, naming the check: {verified|Tests pass} after `npm test`.' : '',
-    `- A reply that did work (edits, commands, a review) or research ends with one line on what you left unchecked or out: ${has('caveat') ? '{caveat|Not checked:}' : 'Not checked:'} the Windows path. Never in a short or explanatory answer.`,
+    `- Only after edits, commands, a review or research, end with one line on what you left unchecked or out: ${has('caveat') ? '{caveat|Not checked:}' : 'Not checked:'} the Windows path. Not in explanations, and not in replies under about 15 lines.`,
   ]
     .filter(Boolean)
     .join('\n')
@@ -106,7 +106,7 @@ The person's terminal draws tags in your replies in color, and the person uses t
 Syntax: {tag|text} inline (markdown inside works), or a section for a block that must not be missed: a line \`::: tag\`, its markdown, a line \`:::\`. Tags are drawn only in this chat, so code, inline code, tables, file contents and commit messages stay untagged. Other names are drawn as plain text.
 
 Tags in every scheme:
-- answer = the one sentence a reader needs if they read nothing else, up to about ${LIMITS[config.density].answerWords} words. Put it first in the reply; detail goes after it, uncolored.
+- answer = the answer or key point: one phrase, or at most one sentence. Put it first in the reply; detail goes after it, uncolored.
 - risk = irreversible, breaks something, or security: the cue and the danger in one clause (up to about ${LIMITS[config.density].riskWords} words), early, in every reply that has one: {risk|Risk: this deletes the old backups}.
 - skip = detail a reader can skip; the only tag that may cover whole sentences.
 - a, b, c, d = compared things. Whenever a reply compares or contrasts 2-4 things (two approaches, two tools, two keywords, an old and a new value, file X and file Y), give each a slot. Every mention gets its slot, and a legend opens the reply: Legend: {a|old limit} · {b|new limit}.
@@ -127,7 +127,7 @@ ${DENSITY_RULES[config.density]}
 Examples on other topics; copy the shape, not the words:
 
 <example>
-{answer|The disk is full because Docker keeps every old image.} 41 of the 50 GB are images no container uses.
+The disk is full of {answer|old Docker images}: 41 of the 50 GB are images no container uses.
 
 {risk|Risk: \`docker system prune -a\` also removes images you pulled by hand}; they download again when needed.
 </example>
@@ -144,7 +144,7 @@ Move {b|cleanup.sh} to 03:00.
 Not: tagging only the first mention of {b|cleanup.sh}.
 
 <example>
-{answer|The Wanted column is the newest version your range allows.} \`npm outdated\` shows it.
+{answer|The Wanted column} of \`npm outdated\`: the newest version your range allows.
 </example>
 A short reply, one tag. Three tags in three lines leave nothing standing out.
 

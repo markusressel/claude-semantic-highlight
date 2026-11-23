@@ -43,7 +43,7 @@ Three roles are the same in every scheme:
 | `risk` | red | a risk: irreversible, breaks something, security; always with a word cue such as "Risk:" |
 | `skip` | gray | detail, safe to skip |
 
-**Compared things.** When a reply deals with 2-4 things to tell apart or keep together (A vs. B, file X and Y, old vs. new, client and server), each gets a slot, `a` to `d`, for every mention, and the model names them in a legend at the top (`Legend: {a|Reno} · {b|CUBIC}`). The mod gives the slots the free colors (orange, green, teal, blue, purple) the reply's roles don't use, in order.
+**Compared things.** When a reply deals with 2-4 things to tell apart or keep together (A vs. B, file X and Y, old vs. new, client and server), each gets a slot, `a` to `d`, for every mention, and the model names them in a legend at the top (`Legend: {a|Reno} · {b|CUBIC}`). The mod gives the slots the free colors (orange, green, teal, blue, purple) the reply's roles don't use, in order. If too few are left, a slot takes the color of the role the reply used last, and that role is drawn plain and left out of the roles' legend: telling the compared things apart comes first.
 
 ## Schemes
 
