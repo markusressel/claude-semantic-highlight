@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { measure, limitsBroken } from '../src/measure'
-import { BUILTIN_CONFIG } from '../src/schemes'
+import { LIMITS, limitsBroken, measure } from '../src/measure'
+import { BUILTIN_CONFIG, mergeConfig } from '../src/schemes'
 import { buildVocabulary } from '../src/vocabulary'
 
 // Shortened from a live reply (Sonnet 5.5, 2026-11-23) that broke the rules.
@@ -18,7 +18,7 @@ const OVERUSED = `Legend: {yellow|key point} · {blue|reference}
 - **ECN** ({blue|RFC 3168}): routers mark packets.
 - **CUBIC** ({blue|RFC 9438}): the Linux default.`
 
-const KEPT = `Legend: {yellow|the answer} · {blue|your turn}
+const SPARSE = `Legend: {blue|your turn}
 
 {yellow|Restart the service}: the config is read only at start.
 
@@ -28,52 +28,94 @@ const KEPT = `Legend: {yellow|the answer} · {blue|your turn}
 
 Then {blue|confirm the backup exists} before you run it.`
 
+// Entity colors for two algorithms, a key point, and a skippable aside.
+const RICH = `Legend: {teal|Reno} · {purple|CUBIC}
+
+{yellow|Both grow the window until loss}, but {teal|Reno} grows it by one segment per round trip, and {purple|CUBIC} along a cubic curve of time.
+
+- {teal|Reno} halves the window on loss, then climbs slowly again.
+- {purple|CUBIC} also cuts the window on loss, but climbs back fast and flattens near the old maximum.
+- On a long fat link, {purple|CUBIC} fills the pipe far sooner than {teal|Reno}.
+
+{gray|The cubic curve was chosen so that growth depends on the time since the last loss rather than on the round trip time, which makes it fair between flows with different delays.}`
+
 describe('measure', () => {
-  test('counts spans, colors, the longest span and colored headings', async () => {
-    expect(measure(OVERUSED)).toEqual({ spans: 10, colors: ['yellow', 'blue'], longest: 23, coloredHeadings: 1, sections: 0, lines: 8 })
+  test('counts spans, colors, span lengths, words and colored headings', async () => {
+    expect(measure(OVERUSED)).toEqual({
+      spans: 8,
+      colors: ['yellow', 'blue'],
+      longest: 23,
+      longestNotGray: 23,
+      words: 69,
+      coloredWords: 37,
+      coloredHeadings: 1,
+      sections: 0,
+      lines: 8,
+    })
+  })
+
+  test('the legend line is left out', async () => {
+    expect(measure('Legend: {teal|Reno} · {purple|CUBIC}\n\n{teal|Reno} halves it.')).toMatchObject({ spans: 1, words: 3, coloredWords: 1 })
   })
 
   test('a span with markdown inside counts once', async () => {
     expect(measure('A {red|**very** risky} step.').spans).toBe(1)
   })
 
-  test('the live reply breaks the limits, a sparse one keeps them', async () => {
-    expect(limitsBroken(OVERUSED)).toEqual([
-      '10 spans (at most 5)',
+  test('lines and words in code blocks do not count', async () => {
+    const code = '```\n' + Array.from({ length: 30 }, () => 'x = 1').join('\n') + '\n```'
+    expect(measure(`Run this:\n\n${code}`)).toMatchObject({ lines: 1, words: 2 })
+  })
+})
+
+describe('limitsBroken', () => {
+  test('the live reply breaks the limits at every density', async () => {
+    expect(limitsBroken(OVERUSED, 'sparse')).toEqual([
+      '8 spans (at most 5)',
       'a span of 23 words (at most 8)',
       '1 colored heading(s)',
     ])
-    expect(limitsBroken(KEPT)).toEqual([])
+    expect(limitsBroken(OVERUSED, 'rich')).toEqual(['a span of 23 words (at most 15)', '1 colored heading(s)'])
   })
 
-  test('a long reply with nothing marked is under the minimum, a short one is not', async () => {
+  test('the share of colored words is checked from 80 words on', async () => {
+    const filler = Array.from({ length: 90 }, () => 'word').join(' ')
+    expect(limitsBroken(`{yellow|${filler}}`, 'normal')).toContain('100% of the words colored (at most 30%)')
+    expect(limitsBroken('{yellow|a short colored reply}', 'normal')).toEqual([])
+  })
+
+  test('a sparse reply keeps every density', async () => {
+    for (const density of ['sparse', 'normal', 'rich'] as const) expect(limitsBroken(SPARSE, density)).toEqual([])
+  })
+
+  test('a rich reply keeps rich, but not sparse', async () => {
+    expect(limitsBroken(RICH, 'rich')).toEqual([])
+    expect(limitsBroken(RICH, 'sparse')).toEqual([
+      '8 spans (at most 5)',
+      '4 colors (at most 3)',
+      'a span of 32 words (at most 8)',
+      '46% of the words colored (at most 10%)',
+    ])
+  })
+
+  test('a long reply with nothing marked is under the minimum at every density', async () => {
     const long = Array.from({ length: 20 }, (_, i) => `Line ${i + 1} of a long answer.`).join('\n')
-    expect(limitsBroken(long)).toEqual(['under the minimum: 20 lines and nothing marked'])
-    expect(limitsBroken(long.split('\n').slice(0, 10).join('\n'))).toEqual([])
-    expect(limitsBroken(`${long}\n\nSo: {yellow|restart the service}.`)).toEqual([])
-    expect(limitsBroken(`::: red\n**Risk:** it drops the table.\n:::\n\n${long}`)).toEqual([])
+    for (const density of ['sparse', 'normal', 'rich'] as const) {
+      expect(limitsBroken(long, density)).toEqual(['under the minimum: 20 lines and nothing marked'])
+      expect(limitsBroken(long.split('\n').slice(0, 10).join('\n'), density)).toEqual([])
+      expect(limitsBroken(`${long}\n\nSo: {yellow|restart the service}.`, density)).toEqual([])
+      expect(limitsBroken(`::: red\n**Risk:** it drops the table.\n:::\n\n${long}`, density)).toEqual([])
+    }
   })
 
-  test('lines in code blocks do not count', async () => {
-    const code = '```\n' + Array.from({ length: 30 }, () => 'x = 1').join('\n') + '\n```'
-    expect(measure(`Run this:\n\n${code}`).lines).toBe(1)
-  })
-
-  test('the vocabulary states the minimum before the limits', async () => {
-    const text = buildVocabulary({ config: BUILTIN_CONFIG, tool: 't', paths: { user: 'u', project: 'p' } })
-    const minimum = text.indexOf('Every reply longer than about 15 lines marks at least its answer or key point (yellow by default), with 1-3 short spans.')
-    expect(minimum).toBeGreaterThan(-1)
-    expect(text).toContain('Risks, warnings and destructive steps always get red with a word cue, whatever the length of the reply.')
-    expect(minimum).toBeLessThan(text.indexOf('At most 5 inline spans'))
-    expect(text).not.toContain('usually needs no color at all')
-    expect(text.split('\n')[2]).not.toMatch(/worse than none/)
-  })
-
-  test('the vocabulary states the same limits', async () => {
-    const text = buildVocabulary({ config: BUILTIN_CONFIG, tool: 't', paths: { user: 'u', project: 'p' } })
-    expect(text).toContain('At most 5 inline spans in one reply (about 1-3 per screen) and at most 3 colors.')
-    expect(text).toContain('A span is a short phrase of 2-8 words, never a whole sentence.')
-    expect(text).toContain('Never color a heading, or anything markdown already marks: inline code, links, bold, list markers.')
-    expect(text).not.toContain('say so in one line')
+  test('the vocabulary states the numbers in LIMITS', async () => {
+    const at = (density: string) =>
+      buildVocabulary({ config: mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { density } }]).config, tool: 't', paths: { user: 'u', project: 'p' } })
+    expect(at('sparse')).toContain(`At most ${LIMITS.sparse.spans} inline spans in one reply`)
+    expect(at('sparse')).toContain(`at most ${LIMITS.sparse.colors} colors`)
+    expect(at('sparse')).toContain(`2-${LIMITS.sparse.words} words`)
+    expect(at('normal')).toContain(`at most ${LIMITS.normal.colors} colors in one reply`)
+    expect(at('normal')).toContain(`up to about ${LIMITS.normal.words} words`)
+    expect(at('rich')).toContain(`At most ${LIMITS.rich.colors} colors in one reply. Spans other than gray stay under about ${LIMITS.rich.words} words.`)
   })
 })

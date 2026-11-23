@@ -61,7 +61,7 @@ test('the command shows the default scheme, switches, and refuses an unknown one
   expect((await highlight($)).text).toMatch(/^Highlight scheme: research /)
 
   const unknown = await highlight($, 'nope')
-  expect(unknown.text).toBe('No scheme named "nope". Schemes: coding, research, summary.')
+  expect(unknown.text).toBe('No scheme named "nope". Schemes: coding, research, summary, explain.')
 })
 
 test('the tool switches the scheme', async ($, on) => {
@@ -73,7 +73,7 @@ test('the tool switches the scheme', async ($, on) => {
   expect((await highlight($)).text).toMatch(/^Highlight scheme: summary /)
 
   const refused = await $.tool.call({ tool: TOOL, scheme: 'nope' })
-  expect(refused.deny).toBe('No scheme named "nope". Schemes: coding, research, summary.')
+  expect(refused.deny).toBe('No scheme named "nope". Schemes: coding, research, summary, explain.')
 })
 
 test('the vocabulary follows the config files, and problems are logged once', async ($, on) => {
@@ -119,5 +119,15 @@ test('palette overrides apply from session start, before any request', async ($,
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
   const ui = await $.ui.mount(message('Risk: {red|drops the table}.'))
   expect((await ui.find({ type: 'Text', text: /^drops the table$/ }))?.props.color).toBe('#654321')
+  await ui.unmount()
+})
+
+test('red is not forced bold when colorBlindSafe is off', async ($, on) => {
+  engine(on, { [USER]: JSON.stringify({ colorBlindSafe: false }) })
+  await compose($)
+  const ui = await $.ui.mount(message('Risk: {red|this drops the table}.'))
+  const red = await ui.find({ type: 'Text', text: /^this drops the table$/ })
+  expect(red?.props.color).toBe(PALETTE.red)
+  expect(red?.props.bold).toBeFalsy()
   await ui.unmount()
 })

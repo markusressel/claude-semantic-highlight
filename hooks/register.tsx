@@ -90,16 +90,20 @@ export const register: Register = (on, options) => {
     }
 
     const ui = $.ui.resolve(e)
-    const { palette } = currentConfig()
+    const { palette, colorBlindSafe } = currentConfig()
+    const draw: Draw = { palette, isRedBold: colorBlindSafe }
     return (
       <ui.Box flexDirection="column" gap={1}>
-        {blocks.map((b, i) => drawBlock(ui, palette, b, `b${i}`))}
+        {blocks.map((b, i) => drawBlock(ui, draw, b, `b${i}`))}
       </ui.Box>
     )
   })
 }
 
-function drawBlock(ui: Elements, palette: Palette, block: Block, id: string) {
+/** What the drawing needs from the config. */
+type Draw = { palette: Palette; isRedBold: boolean }
+
+function drawBlock(ui: Elements, draw: Draw, block: Block, id: string) {
   const { Box, Markdown, Text } = ui
 
   switch (block.kind) {
@@ -114,7 +118,7 @@ function drawBlock(ui: Elements, palette: Palette, block: Block, id: string) {
             <Text bold={line.isHeading}>
               {i > 0 ? '\n' : ''}
               {line.prefix}
-              {line.spans.map(span => drawSpan(ui, palette, span))}
+              {line.spans.map(span => drawSpan(ui, draw, span))}
             </Text>
           ))}
         </Text>
@@ -126,11 +130,11 @@ function drawBlock(ui: Elements, palette: Palette, block: Block, id: string) {
           flexDirection="column"
           gap={1}
           borderStyle="round"
-          borderColor={palette[block.color]}
+          borderColor={draw.palette[block.color]}
           paddingX={1}
         >
           {block.blocks.length > 0 ? (
-            block.blocks.map((b, i) => drawBlock(ui, palette, b, `${id}.${i}`))
+            block.blocks.map((b, i) => drawBlock(ui, draw, b, `${id}.${i}`))
           ) : (
             <Text> </Text>
           )}
@@ -139,11 +143,12 @@ function drawBlock(ui: Elements, palette: Palette, block: Block, id: string) {
   }
 }
 
-function drawSpan(ui: Elements, palette: Palette, span: Span) {
+function drawSpan(ui: Elements, draw: Draw, span: Span) {
   const { Text } = ui
-  const color = span.color ? palette[span.color] : span.code ? 'permission' : undefined
-  // Some colors are drawn bold as well, so they don't rest on hue alone.
-  const bold = span.bold || (span.color !== undefined && BOLD_COLORS.has(span.color))
+  const color = span.color ? draw.palette[span.color] : span.code ? 'permission' : undefined
+  // With colorBlindSafe, some colors are drawn bold as well, so they don't
+  // rest on hue alone.
+  const bold = span.bold || (draw.isRedBold && span.color !== undefined && BOLD_COLORS.has(span.color))
   return (
     <Text
       color={color}
