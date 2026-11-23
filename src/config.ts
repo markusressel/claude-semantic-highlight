@@ -55,7 +55,7 @@ export async function loadConfig($: EngineInterface): Promise<{ config: Config; 
   for (const problem of problems) {
     if (reported.has(problem)) continue
     reported.add(problem)
-    $.ui.log(`semantic-highlight: ${problem}`)
+    $.ui.log(problem) // $.ui.log adds the plugin's name
   }
 
   current = merged.config

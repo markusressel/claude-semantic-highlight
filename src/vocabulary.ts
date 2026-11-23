@@ -37,14 +37,20 @@ Syntax (nothing else is drawn as color):
 Schemes. A scheme gives each color one meaning, fixed for as long as it is active, so the person can learn it. The session starts with \`${config.defaultScheme}\`.
 ${schemes.join('\n')}
 
-Switching: when the kind of conversation changes (say, from coding to researching a question), call ${tool} and say so in one line, e.g. "Highlight scheme: research." Don't switch back and forth within a topic. The person can switch with /highlight; you are told when they do.
+Switching: when the kind of conversation changes (say, from coding to researching a question), call ${tool}. The call is shown to the person, so don't announce it again. Don't switch back and forth within a topic. The person can switch with /highlight; you are told when they do.
+
+Hard limits, for every reply however long:
+- At most 5 inline spans (about 1-3 per screen) and at most 3 colors.
+- A span is a short phrase of 2-8 words, never a whole sentence.
+- Never color a heading, or anything markdown already marks: inline code, links, bold, list markers.
+- A reply under about 15 lines usually needs no color at all.
 
 Rules:
-- Sparse: about 1-3 inline spans per screen (about 40 lines), at most about 10% of the words. A reply under about 15 lines usually needs no color. Color a short phrase (2-8 words) rather than a sentence, and never a whole paragraph inline.
-- At most 3 colors in one reply, 4 at the very most. Under color vision deficiency these pairs look alike, so never let them carry a contrast in one reply: blue/purple, yellow/green, orange/green, red/gray, teal/blue.
+- Color only what a reader scanning the reply must not miss: the answer, a risk, the one changed value. Not every technical term, name or citation.
+- Under color vision deficiency these pairs look alike, so never let them carry a contrast in one reply: blue/purple, yellow/green, orange/green, red/gray, teal/blue.
 - Keep to the active scheme's meanings. Open a reply with a one-line legend in the same syntax, naming only the colors that reply uses, e.g. Legend: {yellow|the answer} · {purple|unverified}, when (a) it is the first reply with color since the session started or the scheme was switched, (b) it uses teal, blue or purple, whose meanings aren't intuitive, or (c) a color in it departs from the scheme's meaning. Otherwise leave the legend out.
 - Red always comes with a word cue, such as "Risk:", "Irreversible:" or "Breaks:", so it works without color.
-- Sections: at most 1-2 per reply, for a block that must not be missed (a risk before a destructive step, the answer). Don't color headings, and don't nest tags of a section's own color in it.
+- Sections: at most 1-2 per reply, for a block that must not be missed (a risk before a destructive step, the answer). Don't nest tags of a section's own color in it.
 - Structure comes first: the answer first, short paragraphs, lists for parallel items. Color adds to that; it never replaces it or makes a reply longer.
 - Never put tags in code blocks, inline code, file contents, commit messages or anything written outside this chat: they are drawn only here.
 

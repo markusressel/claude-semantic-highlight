@@ -69,7 +69,7 @@ test('the tool switches the scheme', async ($, on) => {
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
 
   const ran = await $.tool.call({ tool: TOOL, scheme: 'summary' })
-  expect(String(ran.result)).toMatch(/^Switched\. Highlight scheme: summary /)
+  expect(ran.result).toBe('Scheme: summary.')
   expect((await highlight($)).text).toMatch(/^Highlight scheme: summary /)
 
   const refused = await $.tool.call({ tool: TOOL, scheme: 'nope' })

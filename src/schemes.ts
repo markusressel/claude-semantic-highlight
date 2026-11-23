@@ -23,10 +23,10 @@ export const BUILTIN_SCHEMES: Record<string, Scheme> = {
     description: 'writing, debugging, reviewing or running code and systems',
     colors: {
       red: 'danger: irreversible, breaks something, security',
-      orange: 'caution: needs care or a decision from the person',
+      orange: 'caution: a caveat or side effect',
       yellow: 'the key point or the answer',
       green: 'verified, done, works',
-      blue: 'a reference to look at: file, symbol, command, doc',
+      blue: "the person's turn: a question for them, or a step only they can take",
       teal: 'what changed',
       purple: 'unverified: an assumption or a guess',
       gray: 'aside, safe to skip',

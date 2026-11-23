@@ -58,7 +58,7 @@ export const register: Register = on => {
       return { deny: `No scheme named ${JSON.stringify(id)}. Schemes: ${schemeIds(config).join(', ')}.` }
     }
     await chooseScheme($, id)
-    return { result: `Switched. ${describeScheme(config, id)}` }
+    return { result: `Scheme: ${id}.` }
   }).catch(() => ({ deny: 'semantic-highlight: switching the scheme failed.' }))
 
   on('command.run', { command: COMMAND }, async ($, e) => {

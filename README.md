@@ -35,11 +35,11 @@ Colors: `red`, `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `gray`. Ta
 | Color | `coding` | `research` | `summary` |
 | --- | --- | --- | --- |
 | red | danger: irreversible, breaks something, security | refuted, or evidence against | a risk, objection or problem it raises |
-| orange | caution: needs care or a decision from the person | weak, mixed or disputed evidence | an open issue, not decided |
+| orange | caution: a caveat or side effect | weak, mixed or disputed evidence | an open issue, not decided |
 | yellow | the key point or the answer | the key finding or the answer | the main point |
 | green | verified, done, works | strong evidence: meta-analysis, replicated, official | a decision or agreement |
 | teal | what changed | a definition or key term | an action item: who does what |
-| blue | a reference to look at: file, symbol, command, doc | a source or citation | a quote of, or pointer into, the source |
+| blue | the person's turn: a question for them, or a step only they can take | a source or citation | a quote of, or pointer into, the source |
 | purple | unverified: an assumption or a guess | an open question or speculation | the author's opinion or claim, not established fact |
 | gray | aside, safe to skip | aside, safe to skip | detail, safe to skip |
 
