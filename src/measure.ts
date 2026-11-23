@@ -137,7 +137,7 @@ export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = 
     }
   }
 
-  visit(parse(text, { resolve: tags.resolve }))
+  visit(parse(text, { resolve: tags.resolve, keepTableTags: true }))
   result.colors = [...colors]
   return result
 }

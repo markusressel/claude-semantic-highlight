@@ -29,6 +29,10 @@ describe('showDelta', () => {
     expect(showDelta(state, 'see `{yellow|x}` and {yellow|y}\n', null)).toBe('see `{yellow|x}` and y\n')
   })
 
+  test('a table row keeps no tags while streaming', async () => {
+    expect(showDelta(startStream(), '| {teal|Redis} | fast |\n', paint)).toBe('| Redis | fast |\n')
+  })
+
   test('paints tags in 24-bit color, nested ones going back to the outer color', async () => {
     expect(paintInlineTags('a {yellow|b} c', paint)).toBe(`a ${YELLOW}b${OFF} c`)
     expect(paintInlineTags('{yellow|x {teal|y} z}', paint)).toBe(`${YELLOW}x ${TEAL}y${OFF}${YELLOW} z${OFF}`)

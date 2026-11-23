@@ -506,7 +506,7 @@ Estimated work: 1-2 days for the prompts and the three tools.
 - `tools/eval-vocab.mts`, `tools/eval.mts`, `tools/eval-report.mts`, and the `just eval`, `eval-aa`, `eval-holdout` and `eval-report` recipes.
 - Differences from the plan: raw replies are cached in `~/.cache/sh-compare-eval/raw/`, outside the plugin folder (the engine hashes it). `evals/results/*.jsonl` holds one line per reply, measures only, no reply text, and is committed with `evals/history.jsonl`. Each line records the enabled plugins and their versions.
 - The topic check found "service" in the vocabulary's examples; generic words like it are on an ignore list in `tools/eval.mts`.
-- **Tags in table cells** (the open question): `src/measure.ts` counts them as the renderer colors them, since both use `parse()`. But the renderer draws a table with a tag in it as plain lines (the `| --- |` row shows), not as a table. `measure()` now reports such rows as `tableTags`, and the report as "tags in a table". 2.5-3.8% of replies in the A/A run. Not fixed yet.
+- **Tags in table cells** (the open question): `src/measure.ts` counts them as the renderer colors them, since both use `parse()`. But the renderer draws a table with a tag in it as plain lines (the `| --- |` row shows), not as a table. `measure()` now reports such rows as `tableTags`, and the report as "tags in a table". 2.5-3.8% of replies in the A/A run. Fixed after the run: a table is now drawn natively with its tags removed.
 
 **A/A on Sonnet 5.5** (16 × 5 per arm, the vocabulary of a198a01, `normal`, `colorBlindSafe: false`; $2.41 for 160 replies, about $0.015 each, far below the estimate):
 

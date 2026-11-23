@@ -60,7 +60,9 @@ function showLine(state: StreamState, line: string, paint: Paint, resolve: Resol
     state.isInSection = false
     return null
   }
-  return paint === null ? stripInlineTags(line, resolve) : paintInlineTags(line, paint, resolve)
+  // A table row keeps no tags: the native table measures its cells' width.
+  if (paint === null || /^\s*\|/.test(line)) return stripInlineTags(line, resolve)
+  return paintInlineTags(line, paint, resolve)
 }
 
 const RESET_COLOR = '\x1b[39m'

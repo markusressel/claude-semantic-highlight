@@ -64,7 +64,15 @@ export type ParseOptions = {
   inline?: boolean
   /** The tag names and their colors. Default: the color names. */
   resolve?: Resolve
+  /**
+   * True: table rows with tags are parsed like other lines, for measuring
+   * what the model wrote. Default false: a table keeps its tags removed and
+   * stays markdown, since the native renderer draws tables and ours doesn't.
+   */
+  keepTableTags?: boolean
 }
+
+const TABLE_ROW = /^\s*\|/
 
 export function parse(text: string, options: ParseOptions = {}): Block[] {
   const inline = options.inline ?? true
@@ -85,6 +93,24 @@ export function parse(text: string, options: ParseOptions = {}): Block[] {
 
   const flushParagraph = () => {
     if (paragraph.length === 0) return
+    if (!options.keepTableTags && paragraph.some(line => TABLE_ROW.test(line))) {
+      // A table, maybe after a line of text: its rows go to the native
+      // renderer without tags, the other lines are parsed as a paragraph.
+      const lines = paragraph
+      paragraph = []
+      for (let i = 0; i < lines.length; ) {
+        const isTable = TABLE_ROW.test(lines[i]!)
+        const run: string[] = []
+        while (i < lines.length && TABLE_ROW.test(lines[i]!) === isTable) run.push(lines[i++]!)
+        if (isTable) {
+          markdown.push(...run.map(line => stripInlineTags(line, resolve)))
+        } else {
+          paragraph = run
+          flushParagraph()
+        }
+      }
+      return
+    }
     if (!inline) {
       markdown.push(...paragraph.map(line => stripInlineTags(line, resolve)))
     } else if (paragraph.some(line => hasInlineTag(line, resolve))) {

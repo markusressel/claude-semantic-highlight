@@ -12,7 +12,7 @@ Status: prototype, not published.
    - Blocks without tags are left to Claude Code's own renderer, untouched.
    - Sections become a native `Markdown` inside a colored frame.
    - Paragraphs with inline tags are drawn by the mod, which re-implements inline bold, italic, code and links for them. Red spans are drawn bold as well while `colorBlindSafe` is on.
-   - Some limits hold whatever the model wrote (`src/enforce.ts`): tags in headings are drawn plain, an answer is colored up to the end of its first sentence, and colors past the density's limit are drawn plain.
+   - Some limits hold whatever the model wrote (`src/enforce.ts`): tags in headings are drawn plain, an answer is colored up to the end of its first sentence, colors past the density's limit are drawn plain, and a table is drawn natively with its tags removed.
    - Under a reply that uses a scheme's roles, one dim line names each of them in its color, with its meaning.
 4. **Streaming.** While a reply streams, Claude Code draws it itself, so a `classic.MessageDisplay` hook shows each batch of lines with its tags as terminal colors and the section lines dropped (`src/stream.ts`). Once the reply is complete, the renderer above takes over.
 5. **Palette.** The model only names meanings. The values live in `src/palette.ts` and can be changed in the config.

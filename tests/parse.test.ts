@@ -55,6 +55,21 @@ describe('parse', () => {
   })
 })
 
+describe('tables', () => {
+  const TABLE = '| Lib | Speed |\n| --- | --- |\n| {teal|Redis} | fast |'
+
+  test('a table keeps its tags removed and stays markdown', async () => {
+    expect(parse(`Compare {yellow|these}:\n${TABLE}`)).toEqual([
+      { kind: 'paragraph', lines: [{ prefix: '', isHeading: false, spans: [{ text: 'Compare ' }, { color: 'yellow', text: 'these' }, { text: ':' }] }] },
+      { kind: 'markdown', text: '| Lib | Speed |\n| --- | --- |\n| Redis | fast |' },
+    ])
+  })
+
+  test('for measuring, table rows keep their tags', async () => {
+    expect(parse(TABLE, { keepTableTags: true })[0]!.kind).toBe('paragraph')
+  })
+})
+
 describe('parseInline', () => {
   test('markdown inside a tag keeps the color', async () => {
     expect(parseInline('{red|**do not** run `rm`}')).toEqual([
