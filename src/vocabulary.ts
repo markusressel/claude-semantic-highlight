@@ -36,8 +36,11 @@ const DENSITY_RULES: Record<Density, string> = {
 
 /** How long a span may be. Binding at normal and rich; sparse states its own limit. */
 function spanRules(density: Density): string {
-  const { words, answerWords } = LIMITS[density]
+  const { words } = LIMITS[density]
   if (density === 'sparse') return ''
+  // The text keeps its 20 words; measure.ts allows 25 (a number in the prompt
+  // anchors the model's answer length, docs/EVALUATION.md, variant D).
+  const answerWords = 20
   return `
 
 Span length (binding):

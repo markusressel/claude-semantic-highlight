@@ -4,7 +4,7 @@
 
 import type { ColorName } from './palette'
 import { type Block, type Line, type Resolve, parse, stripInlineTags } from './parse'
-import { BUILTIN_CONFIG, type Config, type Density, FIXED_ROLES } from './schemes'
+import { BUILTIN_CONFIG, type Config, DOUBT_ROLES, type Density, FIXED_ROLES } from './schemes'
 import { tagsFor } from './tags'
 
 export type Limits = {
@@ -27,8 +27,8 @@ export type Limits = {
 // and `rich` are judgment calls for a reader who wants more color.
 export const LIMITS: Record<Density, Limits> = {
   sparse: { spans: 5, colors: 3, words: 8, answerWords: 8, riskWords: 8, isSkipLong: false, share: 0.1 },
-  normal: { spans: null, colors: 5, words: 6, answerWords: 20, riskWords: 12, isSkipLong: true, share: 0.3 },
-  rich: { spans: null, colors: 7, words: 6, answerWords: 20, riskWords: 12, isSkipLong: true, share: 0.6 },
+  normal: { spans: null, colors: 5, words: 6, answerWords: 25, riskWords: 12, isSkipLong: true, share: 0.3 },
+  rich: { spans: null, colors: 7, words: 6, answerWords: 25, riskWords: 12, isSkipLong: true, share: 0.6 },
 }
 
 /** The share of colored words is checked only in replies with at least this many words. */
@@ -50,13 +50,14 @@ export type Measure = {
   longestAnswer: number
   /** Words in the longest risk tag. */
   longestRisk: number
-  /** Words in the longest tag that is neither answer, risk nor skip. */
+  /** Words in the longest tag that is neither answer, risk nor skip, nor one doubtful claim (DOUBT_ROLES). */
   longestOther: number
   /** The most sentences in one answer tag. */
   answerSentences: number
   /**
    * Tags other than answer, risk and skip that hold a whole sentence (end in . ! or ?).
-   * A short question in a role for questions (you, question) doesn't count.
+   * A short question in a role for questions (you, question) doesn't count,
+   * nor one sentence in a doubt role (DOUBT_ROLES): a hedged claim, allowed whole.
    */
   sentenceSpans: number
   /** Names used as tags that are drawn plain: another scheme's roles, a slot without a color. */
@@ -102,6 +103,7 @@ export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = 
   const colors = new Set<ColorName>()
   const limits = LIMITS[config.density]
   const askColors = new Set(['you', 'question'].map(tags.resolve).filter((c): c is ColorName => typeof c === 'string'))
+  const doubtColors = new Set(DOUBT_ROLES.map(tags.resolve).filter((c): c is ColorName => typeof c === 'string'))
 
   const visitLine = (line: Line) => {
     if (LEGEND.test(line.spans[0]?.text ?? '')) return
@@ -119,6 +121,8 @@ export function measure(text: string, config: Config = BUILTIN_CONFIG, scheme = 
         result.answerSentences = Math.max(result.answerSentences, sentenceCount(run.text))
       } else if (run.color === FIXED_ROLES.risk.color) {
         result.longestRisk = Math.max(result.longestRisk, count)
+      } else if (doubtColors.has(run.color) && sentenceCount(run.text) === 1) {
+        // One doubtful claim, hedged in words: allowed whole.
       } else if (run.color !== FIXED_ROLES.skip.color) {
         result.longestOther = Math.max(result.longestOther, count)
         const isShortQuestion = askColors.has(run.color) && /\?["')\]]?\s*$/.test(run.text) && count <= limits.words

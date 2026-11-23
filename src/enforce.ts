@@ -5,8 +5,9 @@
 // - A tag in a heading (`#`, or a wholly bold line) is drawn plain.
 // - An answer span is colored up to the end of its first sentence.
 // - Past the density's number of colors, further colors are drawn plain. The
-//   fixed roles (answer, risk, skip) always keep theirs; the others are kept
-//   in the order the reply first uses them.
+//   fixed roles (answer, risk, skip) always keep theirs, then the slots'
+//   (src/tags.ts gives them priority too); the others are kept in the order
+//   the reply first uses them.
 //
 // Role spans are not cut down to their label: that would change what they
 // say. src/measure.ts keeps reporting what the model wrote.
@@ -20,13 +21,17 @@ const FIXED_COLORS: ReadonlySet<ColorName> = new Set(Object.values(FIXED_ROLES).
 const ANSWER = FIXED_ROLES.answer.color
 
 /** The blocks as drawn, and the colors they keep. */
-export function enforce(blocks: Block[], density: Density): { blocks: Block[]; colors: Set<ColorName> } {
-  const kept = keptColors(blocks, LIMITS[density].colors)
+export function enforce(
+  blocks: Block[],
+  density: Density,
+  slotColors: ReadonlySet<ColorName> = new Set(),
+): { blocks: Block[]; colors: Set<ColorName> } {
+  const kept = keptColors(blocks, LIMITS[density].colors, slotColors)
   return { blocks: blocks.flatMap(b => enforceBlock(b, kept)), colors: kept }
 }
 
-/** The fixed roles' colors the reply uses, then the others in order of first use, up to `max`. */
-function keptColors(blocks: Block[], max: number): Set<ColorName> {
+/** The fixed roles' colors the reply uses, then the slots', then the others in order of first use, up to `max`. */
+function keptColors(blocks: Block[], max: number, slotColors: ReadonlySet<ColorName>): Set<ColorName> {
   const order: ColorName[] = []
   const visit = (bs: Block[]) => {
     for (const b of bs) {
@@ -41,6 +46,7 @@ function keptColors(blocks: Block[], max: number): Set<ColorName> {
   visit(blocks)
   const used = [...new Set(order)]
   const kept = new Set(used.filter(c => FIXED_COLORS.has(c)))
+  for (const c of used) if (kept.size < max && slotColors.has(c)) kept.add(c)
   for (const c of used) if (kept.size < max && !kept.has(c)) kept.add(c)
   return kept
 }

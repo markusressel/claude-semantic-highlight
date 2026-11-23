@@ -19,8 +19,8 @@ import { join } from 'node:path'
 import { EVAL_CONFIG, EVAL_DIR, REPO, sourceFor, vocabularyFor } from './eval-vocab.mts'
 
 const { measure, limitsBroken } = await import(join(REPO, 'src/measure.ts'))
-const { BUILTIN_CONFIG, mergeConfig } = await import(join(REPO, 'src/schemes.ts'))
-const { namesUsed } = await import(join(REPO, 'src/tags.ts'))
+const { BUILTIN_CONFIG, SLOTS, mergeConfig } = await import(join(REPO, 'src/schemes.ts'))
+const { namesUsed, tagsFor } = await import(join(REPO, 'src/tags.ts'))
 
 const args = process.argv.slice(2)
 const opt = (name: string, fallback?: string) => {
@@ -141,6 +141,8 @@ export function summarize(text: string, prompt: Prompt, config: unknown) {
     coloredHeadings: m.coloredHeadings,
     tableTags: m.tableTags,
     plainTags: m.invalidTags.length + m.unknownTags.length,
+    plainSlots: m.invalidTags.filter(n => (SLOTS as readonly string[]).includes(n)).length,
+    evictedRoles: tagsFor(text, config, prompt.scheme).evicted.length,
     names,
     broken: limitsBroken(text, EVAL_CONFIG.density, config, prompt.scheme) as string[],
   }
