@@ -84,6 +84,18 @@ Every field is optional. A scheme in the file changes the meanings it names and 
 
 `inlineColor` (in `/config`, default on): color short phrases inside paragraphs. Off, the tags are removed and paragraphs are drawn as plain markdown; colored sections keep their frame.
 
+## Install (local)
+
+The repository is its own marketplace, `semantic-highlight-dev`. Installed from it, the mod loads in every new session and is read from this folder, so `/reload-plugins` picks up edits:
+
+```sh
+claude plugin marketplace add ~/programming/WebstormProjects/claude-semantic-highlight
+claude plugin install semantic-highlight@semantic-highlight-dev
+claude plugin disable semantic-highlight@semantic-highlight-dev --scope local   # run in the repository
+```
+
+The last line turns the mod off for sessions started in the repository (in `.claude/settings.local.json`), so a session that edits the mod doesn't load it: Claude Code's auto mode can't check edits to a mod the editing session has loaded. `just dev` still loads it for testing.
+
 ## Development
 
 Needs Claude Code and `just`. TypeScript runs through `npx`, so there is nothing to install.

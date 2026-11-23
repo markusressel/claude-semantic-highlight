@@ -1,0 +1,13 @@
+{
+  "name": "semantic-highlight-dev",
+  "description": "Development marketplace for semantic-highlight, read from this repository folder.",
+  "owner": {
+    "name": "Markus Ressel"
+  },
+  "plugins": [
+    {
+      "name": "semantic-highlight",
+      "source": "./"
+    }
+  ]
+}
