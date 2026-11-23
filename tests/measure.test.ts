@@ -45,7 +45,10 @@ describe('measure', () => {
       spans: 8,
       colors: ['yellow', 'blue'],
       longest: 23,
-      longestNotGray: 23,
+      longestYellow: 23,
+      longestOther: 2,
+      yellowSentences: 1,
+      sentenceSpans: 0,
       words: 69,
       coloredWords: 37,
       coloredHeadings: 1,
@@ -75,7 +78,7 @@ describe('limitsBroken', () => {
       'a span of 23 words (at most 8)',
       '1 colored heading(s)',
     ])
-    expect(limitsBroken(OVERUSED, 'rich')).toEqual(['a span of 23 words (at most 15)', '1 colored heading(s)'])
+    expect(limitsBroken(OVERUSED, 'rich')).toEqual(['a yellow span of 23 words (at most 20)', '1 colored heading(s)'])
   })
 
   test('the share of colored words is checked from 80 words on', async () => {
@@ -115,7 +118,43 @@ describe('limitsBroken', () => {
     expect(at('sparse')).toContain(`at most ${LIMITS.sparse.colors} colors`)
     expect(at('sparse')).toContain(`2-${LIMITS.sparse.words} words`)
     expect(at('normal')).toContain(`at most ${LIMITS.normal.colors} colors in one reply`)
-    expect(at('normal')).toContain(`up to about ${LIMITS.normal.words} words`)
-    expect(at('rich')).toContain(`At most ${LIMITS.rich.colors} colors in one reply. Spans other than gray stay under about ${LIMITS.rich.words} words.`)
+    expect(at('rich')).toContain(`At most ${LIMITS.rich.colors} colors in one reply.`)
+    for (const density of ['normal', 'rich'] as const) {
+      expect(at(density)).toContain(`a key phrase of at most ${LIMITS[density].words} words, never a whole sentence`)
+      expect(at(density)).toContain(`at most one sentence (about ${LIMITS[density].yellowWords} words), never a paragraph`)
+    }
+  })
+
+  // From a live reply (Sonnet 5.5, explain scheme, 2026-11-23).
+  const OPENING = '{yellow|TCP congestion control stops a sender from overloading the network. The sender keeps a congestion window (cwnd) and infers congestion from loss or delay. It grows cwnd while things look fine and shrinks it when they do not.}'
+
+  test('yellow marks at most one sentence, never a paragraph', async () => {
+    expect(limitsBroken(OPENING, 'normal')).toEqual(['a yellow span of 38 words (at most 20)', 'a yellow span of 3 sentences (at most 1)'])
+    expect(limitsBroken('{yellow|The sender keeps a congestion window.} It grows it while no loss is seen.', 'normal')).toEqual([])
+    expect(limitsBroken('{yellow|CUBIC grows by a cubic function of time. Reno grows linearly.}', 'rich')).toEqual([
+      'a yellow span of 2 sentences (at most 1)',
+    ])
+  })
+
+  test('role colors mark a label or key phrase, not the sentence', async () => {
+    const live = [
+      '{purple|Simplification: average rate ≈ cwnd / RTT.} Real rate is bursty.',
+      '- {green|Result: cwnd doubles every RTT.} Exponential growth.',
+      '{blue|Example: IW=10. RTT 1 sends 10, RTT 2 sends 20, RTT 3 sends 40.}',
+      '- {orange|Name is misleading. It is "slow" only compared to sending a full window at once.}',
+      '- {green|Rule of thumb: dupACKs mean mild congestion.} Packets still flow.',
+    ].join('\n\n')
+    expect(limitsBroken(live, 'normal')).toEqual([
+      'a span of 15 words (at most 6)',
+      '5 whole sentence(s) in a color other than yellow or gray',
+    ])
+    const fixed = [
+      '{purple|Simplification:} average rate ≈ cwnd / RTT. Real rate is bursty.',
+      '- {green|Result:} cwnd doubles every RTT.',
+      '{blue|Example:} IW=10. RTT 1 sends 10, RTT 2 sends 20, RTT 3 sends 40.',
+      '- {green|Rule of thumb:} dupACKs mean mild congestion.',
+      '{gray|The name is historical: it is slow only compared to sending a full window at once.}',
+    ].join('\n\n')
+    expect(limitsBroken(fixed, 'normal')).toEqual([])
   })
 })

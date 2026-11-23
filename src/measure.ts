@@ -10,8 +10,10 @@ export type Limits = {
   /** Inline spans in one reply; null for no count limit. */
   spans: number | null
   colors: number
-  /** Words in one span. */
+  /** Words in one span of a color other than yellow and gray: a label or a key phrase. */
   words: number
+  /** Words in one yellow span: a phrase or at most one sentence. */
+  yellowWords: number
   /** Whether gray spans may be longer (whole sentences of skippable detail). */
   isGrayLong: boolean
   /** The share of the reply's words inside inline spans. */
@@ -21,9 +23,9 @@ export type Limits = {
 // `sparse` is the research's budget (docs/RESEARCH.md, "How much"). `normal`
 // and `rich` are judgment calls for a reader who wants more color.
 export const LIMITS: Record<Density, Limits> = {
-  sparse: { spans: 5, colors: 3, words: 8, isGrayLong: false, share: 0.1 },
-  normal: { spans: null, colors: 5, words: 12, isGrayLong: false, share: 0.3 },
-  rich: { spans: null, colors: 7, words: 15, isGrayLong: true, share: 0.6 },
+  sparse: { spans: 5, colors: 3, words: 8, yellowWords: 8, isGrayLong: false, share: 0.1 },
+  normal: { spans: null, colors: 5, words: 6, yellowWords: 20, isGrayLong: true, share: 0.3 },
+  rich: { spans: null, colors: 7, words: 6, yellowWords: 20, isGrayLong: true, share: 0.6 },
 }
 
 /** The share of colored words is checked only in replies with at least this many words. */
@@ -41,8 +43,14 @@ export type Measure = {
   colors: ColorName[]
   /** Words in the longest inline tag. */
   longest: number
-  /** Words in the longest inline tag that isn't gray. */
-  longestNotGray: number
+  /** Words in the longest yellow tag. */
+  longestYellow: number
+  /** Words in the longest tag that is neither yellow nor gray. */
+  longestOther: number
+  /** The most sentences in one yellow tag. */
+  yellowSentences: number
+  /** Tags other than yellow and gray that hold a whole sentence (end in . ! or ?). */
+  sentenceSpans: number
   /** Words outside code blocks and legend lines, tags removed. */
   words: number
   /** Words inside inline tags. */
@@ -61,7 +69,10 @@ export function measure(text: string): Measure {
     spans: 0,
     colors: [],
     longest: 0,
-    longestNotGray: 0,
+    longestYellow: 0,
+    longestOther: 0,
+    yellowSentences: 0,
+    sentenceSpans: 0,
     words,
     coloredWords: 0,
     coloredHeadings: 0,
@@ -81,7 +92,13 @@ export function measure(text: string): Measure {
       result.spans++
       result.coloredWords += count
       result.longest = Math.max(result.longest, count)
-      if (run.color !== 'gray') result.longestNotGray = Math.max(result.longestNotGray, count)
+      if (run.color === 'yellow') {
+        result.longestYellow = Math.max(result.longestYellow, count)
+        result.yellowSentences = Math.max(result.yellowSentences, sentenceCount(run.text))
+      } else if (run.color !== 'gray') {
+        result.longestOther = Math.max(result.longestOther, count)
+        if (count >= 3 && /[.!?]["')\]]?\s*$/.test(run.text)) result.sentenceSpans++
+      }
       run = null
     }
     for (const span of line.spans) {
@@ -110,6 +127,11 @@ export function measure(text: string): Measure {
   visit(parse(text))
   result.colors = [...colors]
   return result
+}
+
+/** Sentences: ends of sentence followed by more text, plus one. */
+function sentenceCount(text: string): number {
+  return (text.trim().match(/[.!?](?=\s+\S)/g) ?? []).length + 1
 }
 
 function wordCount(text: string): number {
@@ -145,8 +167,14 @@ export function limitsBroken(text: string, density: Density): string[] {
   }
   if (limits.spans !== null && m.spans > limits.spans) broken.push(`${m.spans} spans (at most ${limits.spans})`)
   if (m.colors.length > limits.colors) broken.push(`${m.colors.length} colors (at most ${limits.colors})`)
-  const longest = limits.isGrayLong ? m.longestNotGray : m.longest
-  if (longest > limits.words) broken.push(`a span of ${longest} words (at most ${limits.words})`)
+  if (!limits.isGrayLong && m.longest > limits.words) {
+    broken.push(`a span of ${m.longest} words (at most ${limits.words})`)
+  } else {
+    if (m.longestYellow > limits.yellowWords) broken.push(`a yellow span of ${m.longestYellow} words (at most ${limits.yellowWords})`)
+    if (m.longestOther > limits.words) broken.push(`a span of ${m.longestOther} words (at most ${limits.words})`)
+  }
+  if (m.yellowSentences > 1) broken.push(`a yellow span of ${m.yellowSentences} sentences (at most 1)`)
+  if (m.sentenceSpans > 0) broken.push(`${m.sentenceSpans} whole sentence(s) in a color other than yellow or gray`)
   const share = m.words === 0 ? 0 : m.coloredWords / m.words
   if (m.words >= SHARE_MIN_WORDS && share > limits.share) {
     broken.push(`${Math.round(share * 100)}% of the words colored (at most ${Math.round(limits.share * 100)}%)`)

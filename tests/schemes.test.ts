@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { PALETTE } from '../src/palette'
+import { PALETTE, PALETTE_NORMAL_VISION } from '../src/palette'
 import { BUILTIN_CONFIG, FREE_COLORS, describeScheme, mergeConfig, schemeIds } from '../src/schemes'
 import { buildVocabulary } from '../src/vocabulary'
 
@@ -31,6 +31,17 @@ describe('mergeConfig', () => {
     expect(config.schemes.coding!.colors.green).toBe(BUILTIN_CONFIG.schemes.coding!.colors.green)
     expect(BUILTIN_CONFIG.palette.red).toBe(PALETTE.red)
     expect(BUILTIN_CONFIG.schemes.coding!.colors.teal).toBe('what changed')
+  })
+
+  test('colorBlindSafe picks the palette, and colors a file sets win either way', async () => {
+    expect(mergeConfig(BUILTIN_CONFIG, []).config.palette).toEqual({ ...PALETTE })
+    const { config } = mergeConfig(BUILTIN_CONFIG, [
+      { path: 'user', data: { colorBlindSafe: false } },
+      { path: 'project', data: { palette: { teal: '#123456' } } },
+    ])
+    expect(config.palette).toEqual({ ...PALETTE_NORMAL_VISION, teal: '#123456' })
+    expect(config.palette.blue).toBe('#04C4F0')
+    expect(config.palette.purple).toBe('#F598EF')
   })
 
   test('a new scheme can be the default, and missing colors are reported', async () => {
@@ -137,7 +148,9 @@ describe('buildVocabulary', () => {
   test('gives the rules of the configured density', async () => {
     const at = (density: string) => vocabulary(mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { density } }]).config)
     expect(at('sparse')).toContain('At most 5 inline spans in one reply (about 1-3 per screen) and at most 3 colors.')
-    expect(at('sparse')).toContain('A span is a short phrase of 2-8 words, never a whole sentence.')
+    expect(at('sparse')).toContain('Every span, yellow and gray included, is a short phrase of 2-8 words.')
+    expect(at('sparse')).not.toContain('Span length (binding):')
+    expect(at('normal')).toContain('Good: {green|Rule of thumb:} duplicate ACKs mean mild congestion. Bad: {green|Rule of thumb: duplicate ACKs mean mild congestion.}')
     expect(at('normal')).toContain('About one span per paragraph or list item that matters, and at most 5 colors in one reply.')
     expect(at('rich')).toContain('Color every mention of each compared thing')
     expect(at('rich')).toContain('At most 7 colors in one reply.')

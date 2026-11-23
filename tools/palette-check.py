@@ -11,6 +11,8 @@ Usage:
   tools/palette-check.py --search blue --hues 200-270
                                          rank candidate values for one color
   tools/palette-check.py --set blue=#8FD0F0   report as if a value were changed
+  tools/palette-check.py --palette PALETTE_NORMAL_VISION
+                                         report on the palette for normal color vision
 
 Methods (as in docs/RESEARCH.md, Appendix A):
 - APCA 0.0.98G-4g, Lc reported as a magnitude; WCAG 2 contrast ratio.
@@ -118,10 +120,19 @@ def worst(a, b):
     return min(100 * math.dist(oklab(a, m), oklab(b, m)) for m in MODES)
 
 
-def read_palette():
+def read_palette(name='PALETTE'):
+    """A palette from src/palette.ts: PALETTE, or PALETTE_NORMAL_VISION laid over it."""
     text = (ROOT / 'src' / 'palette.ts').read_text()
-    block = text[text.index('PALETTE = {'):text.index('} as const')]
-    return {name: hx(value) for name, value in re.findall(r"(\w+): '(#[0-9A-Fa-f]{6})'", block)}
+
+    def block(const):
+        start = text.index(f'export const {const} = {{')
+        part = text[start:text.index('} as const', start)]
+        return {key: hx(value) for key, value in re.findall(r"(\w+): '(#[0-9A-Fa-f]{6})'", part)}
+
+    palette = block('PALETTE')
+    if name != 'PALETTE':
+        palette.update(block(name))
+    return palette
 
 
 def report(pal):
@@ -130,6 +141,10 @@ def report(pal):
         cells = '  '.join(f'{apca(rgb, hx(bg)):5.1f} / {wcag(rgb, hx(bg)):4.1f}:1      ' for bg in BACKGROUNDS)
         print(f'{name:8} {tohex(rgb)}  {cells}{100 * math.dist(oklab(rgb), oklab(hx(INLINE_CODE))):5.1f} ({worst(rgb, hx(INLINE_CODE)):.1f})')
     print(f'\nbody {BODY}: Lc {apca(hx(BODY), hx("#1E1E1E")):.1f} on #1E1E1E; inline code {INLINE_CODE}')
+    normal = lambda a, b: 100 * math.dist(oklab(a), oklab(b))
+    print('\npairs by dE_OK under normal vision, lowest first (the five lowest):')
+    pairs = sorted((normal(pal[a], pal[b]), a, b) for a, b in itertools.combinations(pal, 2))
+    print('  ' + ' · '.join(f'{a}/{b} {d:.1f}' for d, a, b in pairs[:5]))
     print('\npairs by worst-case dE_OK, lowest first:')
     pairs = sorted((worst(pal[a], pal[b]), a, b) for a, b in itertools.combinations(pal, 2))
     print('  ' + ' · '.join(f'{a}/{b} {d:.1f}' for d, a, b in pairs))
@@ -159,11 +174,12 @@ def search(pal, name, hues=range(0, 360, 2)):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--palette', default='PALETTE', help='PALETTE (default) or PALETTE_NORMAL_VISION')
     parser.add_argument('--search', metavar='COLOR')
     parser.add_argument('--hues', metavar='FROM-TO', help='limit --search to OKLCH hues, e.g. 200-270')
     parser.add_argument('--set', action='append', default=[], metavar='COLOR=#RRGGBB')
     args = parser.parse_args()
-    palette = read_palette()
+    palette = read_palette(args.palette)
     for item in args.set:
         key, value = item.split('=')
         palette[key] = hx(value)

@@ -94,8 +94,8 @@ Two optional files, laid over the built-in schemes in this order, later ones win
 }
 ```
 
-- `density`: how much the model colors. `sparse` follows the research (at most 5 spans and 3 colors per reply), `normal` (default) colors about one phrase per paragraph that matters plus the compared things, and `rich` colors every mention of the compared things and grays out skippable detail. At every level, a reply over about 15 lines marks at least its answer.
-- `colorBlindSafe` (default `true`): red is drawn bold, and the model avoids contrasts between colors that look alike under color vision deficiency.
+- `density`: how much the model colors. `sparse` follows the research (at most 5 spans and 3 colors per reply), `normal` (default) colors about one phrase per paragraph that matters plus the compared things (labels and key phrases of up to 6 words, yellow at most one sentence), and `rich` colors every mention of the compared things and grays out skippable detail. At every level, a reply over about 15 lines marks at least its answer.
+- `colorBlindSafe` (default `true`): red is drawn bold, and the model avoids contrasts between colors that look alike under color vision deficiency. `false` also switches to a palette with blue, teal and purple further apart for normal vision.
 - `schemes.<id>.colors` sets orange, green, teal, blue and purple; yellow, red and gray can't be changed.
 
 Every field is optional. A scheme in the file changes the meanings it names and keeps the rest. A new scheme takes the `coding` meanings for any color it leaves out. Bad values are skipped and reported once in the transcript. The files are read again on each request, so a change applies to the next message. The model may suggest a change, and edits a file only after you agree.

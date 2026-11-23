@@ -6,6 +6,7 @@
 // whole conversation. A switch of scheme reaches the model through the tool's
 // result or the `/highlight` command's context instead.
 
+import { LIMITS } from './measure'
 import { COLOR_NAMES } from './palette'
 import { type Config, type Density, FIXED_COLORS, FIXED_ROLES, FREE_COLORS, schemeIds } from './schemes'
 
@@ -20,18 +21,30 @@ export type VocabularyInput = {
 
 const free = FREE_COLORS.join(', ')
 
-/** How much to color, per density. The numbers match LIMITS in measure.ts. */
+/** How much to color, per density. The numbers come from LIMITS in measure.ts. */
 const DENSITY_RULES: Record<Density, string> = {
-  sparse: `- At most 5 inline spans in one reply (about 1-3 per screen) and at most 3 colors.
-- A span is a short phrase of 2-8 words, never a whole sentence.
+  sparse: `- At most ${LIMITS.sparse.spans} inline spans in one reply (about 1-3 per screen) and at most ${LIMITS.sparse.colors} colors.
+- Every span, yellow and gray included, is a short phrase of 2-${LIMITS.sparse.words} words.
 - Use entity colors only when telling the things apart is the point of the reply.`,
-  normal: `- About one span per paragraph or list item that matters, and at most 5 colors in one reply.
-- A span is a phrase of up to about 12 words; a whole sentence only for the answer itself.
+  normal: `- About one span per paragraph or list item that matters, and at most ${LIMITS.normal.colors} colors in one reply.
 - Use entity colors for every mention of each compared thing where telling them apart helps.
 - Keep most of the text in the normal color: at most about a third of the words colored.`,
-  rich: `- Color every mention of each compared thing, mark the key point of each section in yellow, and color detail a reader can skip in gray, even whole sentences.
-- At most 7 colors in one reply. Spans other than gray stay under about 15 words.
+  rich: `- Color every mention of each compared thing, mark the key point of each section in yellow, and color detail a reader can skip in gray.
+- At most ${LIMITS.rich.colors} colors in one reply.
 - Leave plenty of text in the normal color: if most of a paragraph is colored, nothing stands out.`,
+}
+
+/** How long a span may be. Binding at normal and rich; sparse states its own limit. */
+function spanRules(density: Density): string {
+  const { words, yellowWords } = LIMITS[density]
+  if (density === 'sparse') return ''
+  return `
+
+Span length (binding):
+- Orange, green, teal, blue and purple mark a label, a name or a key phrase of at most ${words} words, never a whole sentence. Good: {green|Rule of thumb:} duplicate ACKs mean mild congestion. Bad: {green|Rule of thumb: duplicate ACKs mean mild congestion.}
+- For a compared thing, color its name, not the sentence about it: {teal|Reno} halves the window.
+- Yellow marks one phrase or at most one sentence (about ${yellowWords} words), never a paragraph or two sentences. Good: {yellow|The sender keeps a congestion window} and grows it while no loss is seen. Bad: a whole opening paragraph in yellow.
+- Only gray may cover whole sentences: detail a reader can skip.`
 }
 
 export function buildVocabulary({ config, tool, paths }: VocabularyInput): string {
@@ -72,7 +85,7 @@ When to color (the minimum, at every density):
 
 How much (density: ${config.density}):
 ${DENSITY_RULES[config.density]}
-- Never color a heading, or anything markdown already marks: inline code, links, bold, list markers.
+- Never color a heading, or anything markdown already marks: inline code, links, bold, list markers.${spanRules(config.density)}
 
 Rules:
 - Color what helps a reader scanning the reply: the answer, a risk, which things belong together, what can be skipped. Not every technical term, name or citation that isn't one of the compared things.

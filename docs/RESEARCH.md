@@ -84,6 +84,13 @@ simulated tritanopia every light blue stays close to `#B1B9F9` (worst case 2.6),
 inline code to mark a difference. The numbers come from `tools/palette-check.py`; the pairwise list in Appendix A
 is for the original blue.
 
+A second palette for normal color vision (2026-11-23, after this report) is used when the person turns `colorBlindSafe`
+off: teal `#5BF8FD`, blue `#04C4F0` and purple `#F598EF`, the rest as above. It spreads the cool hues apart for
+normal vision (ΔE_OK blue/teal 15.0, blue/inline code 12.5, purple/inline code 12.0), at the cost of the CVD
+separation: under simulation, purple then collapses with red (3.3) and orange (4.2). Contrast stays at Lc 60 or more
+on `#1E1E1E` (blue 60.8, purple 62.6, teal 88.0). See `src/palette.ts` and `tools/palette-check.py --palette
+PALETTE_NORMAL_VISION`.
+
 Notes:
 
 - Every color passes WCAG 2 AA (4.5:1) and AAA (7:1) for normal text on `#1E1E1E`. WCAG 2 overstates contrast

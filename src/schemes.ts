@@ -7,7 +7,7 @@
 // active, so a reader can learn them (docs/RESEARCH.md). The built-in schemes
 // can be overridden and extended by the config files (see `mergeConfig`).
 
-import { type ColorName, COLOR_NAMES, PALETTE, type Palette, isColorName } from './palette'
+import { type ColorName, COLOR_NAMES, PALETTE, PALETTE_NORMAL_VISION, type Palette, isColorName } from './palette'
 
 /** The colors with the same role in every scheme. */
 export const FIXED_ROLES = {
@@ -119,6 +119,8 @@ const HEX = /^#[0-9a-fA-F]{6}$/
  */
 export function mergeConfig(base: Config, files: readonly { path: string; data: unknown }[]) {
   const problems: string[] = []
+  // Colors a file sets; the others follow `colorBlindSafe` (see the end).
+  const overridden = new Set<ColorName>()
   const config: Config = {
     ...base,
     palette: { ...base.palette },
@@ -137,7 +139,10 @@ export function mergeConfig(base: Config, files: readonly { path: string; data: 
     for (const [name, value] of Object.entries(file.palette ?? {})) {
       if (!isColorName(name)) problems.push(`${path}: palette.${name}: not a color (${COLOR_NAMES.join(', ')})`)
       else if (typeof value !== 'string' || !HEX.test(value)) problems.push(`${path}: palette.${name}: not a #rrggbb value`)
-      else config.palette[name] = value
+      else {
+        config.palette[name] = value
+        overridden.add(name)
+      }
     }
 
     for (const [id, scheme] of Object.entries(file.schemes ?? {})) {
@@ -179,6 +184,10 @@ export function mergeConfig(base: Config, files: readonly { path: string; data: 
       else problems.push(`${path}: colorBlindSafe: not true or false`)
     }
   }
+
+  // Colors no file sets come from the palette for the person's color vision.
+  const defaults = config.colorBlindSafe ? PALETTE : PALETTE_NORMAL_VISION
+  for (const name of COLOR_NAMES) if (!overridden.has(name)) config.palette[name] = defaults[name]
 
   return { config, problems }
 }

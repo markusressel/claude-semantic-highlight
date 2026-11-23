@@ -16,6 +16,20 @@ export const PALETTE = {
   gray: '#ABABAB',
 } as const
 
+/**
+ * The palette for normal color vision, used when the config's
+ * `colorBlindSafe` is false. Blue, teal and purple are spread further apart,
+ * and away from inline code (#B1B9F9), than the color blind safe palette can
+ * afford: under color vision deficiency this purple collapses with red and
+ * orange. Measured with tools/palette-check.py; see docs/DESIGN.md.
+ */
+export const PALETTE_NORMAL_VISION = {
+  ...PALETTE,
+  teal: '#5BF8FD',
+  blue: '#04C4F0',
+  purple: '#F598EF',
+} as const
+
 export type ColorName = keyof typeof PALETTE
 
 export type Palette = Record<ColorName, string>
