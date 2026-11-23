@@ -33,6 +33,7 @@ These were settled between 2026-11-11 and 2026-11-23.
   - yellow marks one phrase or at most one sentence (about 20 words), never a paragraph;
   - only gray may cover whole sentences.
   With role names the rules say the same of `answer` (at most one sentence) and `skip`.
+  `src/measure.ts` (2026-11-23, eval stage 1): a `risk` span is one clause of up to 12 words (8 at `sparse`), not a label, and is not counted as a whole sentence; a question of up to 6 words in `you` or `question` isn't either, since those roles mean a question.
   The vocabulary gives one good and one bad example. `src/measure.ts` checks the word limits, a yellow span of more than one sentence, and a role-color span that is a whole sentence (ends in `.`, `!` or `?`), tested against the replies from the screenshots. `sparse` keeps its 2-8 words for every span.
 - **The renderer keeps the counted limits** (decided 2026-11-23, `src/enforce.ts`). Counted and "at most" limits are the rules models keep least, and the chance of keeping all of about 25 rules at once is low (docs/RESEARCH-MODELS.md, proposal 1), so the drawing holds three of them whatever the model wrote:
   - a tag in a heading (`#`, or a wholly bold line) is drawn plain;
