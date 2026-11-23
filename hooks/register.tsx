@@ -1,11 +1,12 @@
 import type { EngineInterface, Register } from 'claude-code'
 
 import { activeScheme, chooseScheme, currentConfig, loadConfig } from '../src/config'
+import { enforce } from '../src/enforce'
 import { BOLD_COLORS, type Palette } from '../src/palette'
 import { type Block, type Span, parse } from '../src/parse'
 import { type Config, describeScheme, schemeIds } from '../src/schemes'
 import { type StreamState, showDelta, startStream } from '../src/stream'
-import { type Tags, tagsFor } from '../src/tags'
+import { tagsFor } from '../src/tags'
 import { VOCABULARY_ID, buildVocabulary } from '../src/vocabulary'
 
 type Elements = ReturnType<EngineInterface['ui']['resolve']>
@@ -152,12 +153,16 @@ export const register: Register = (on, options) => {
       return blocks.length > 0 && plain !== e.props.text ? next({ ...e, props: { ...e.props, text: plain } }) : next(e)
     }
 
+    // The limits the drawing keeps whatever the model wrote (src/enforce.ts).
+    const drawn = enforce(blocks, config.density)
+    const roles = config.schemes[scheme]!.roles
+    const legend = tags.roles.filter(name => drawn.colors.has(roles[name]!.color))
     const ui = $.ui.resolve(e)
     const draw: Draw = { palette: config.palette, isRedBold: config.colorBlindSafe }
     return (
       <ui.Box flexDirection="column" gap={1}>
-        {blocks.map((b, i) => drawBlock(ui, draw, b, `b${i}`))}
-        {inline && tags.roles.length > 0 ? drawLegend(ui, config, scheme, tags) : null}
+        {drawn.blocks.map((b, i) => drawBlock(ui, draw, b, `b${i}`))}
+        {inline && legend.length > 0 ? drawLegend(ui, config, scheme, legend) : null}
       </ui.Box>
     )
   })
@@ -168,12 +173,12 @@ export const register: Register = (on, options) => {
  * color, with its meaning. Under, not over: the answer comes first, and the
  * line is looked up after a color is seen.
  */
-function drawLegend(ui: Elements, config: Config, scheme: string, tags: Tags) {
+function drawLegend(ui: Elements, config: Config, scheme: string, names: string[]) {
   const { Text } = ui
   const roles = config.schemes[scheme]!.roles
   return (
     <Text dimColor>
-      {tags.roles.map((name, i) => (
+      {names.map((name, i) => (
         <Text>
           {i > 0 ? ' · ' : ''}
           <Text color={config.palette[roles[name]!.color]}>{name}</Text> {roles[name]!.meaning}
