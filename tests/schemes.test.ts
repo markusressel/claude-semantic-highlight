@@ -2,7 +2,7 @@ import { describe, expect, test } from 'claude-code/testing'
 
 import { PALETTE, PALETTE_NORMAL_VISION } from '../src/palette'
 import { BUILTIN_CONFIG, FREE_COLORS, describeScheme, mergeConfig, schemeIds } from '../src/schemes'
-import { buildVocabulary } from '../src/vocabulary'
+import { buildVocabulary, schemeRolesLine } from '../src/vocabulary'
 
 const paths = { user: '/home/t/.claude/semantic-highlight.json', project: '/proj/.claude/semantic-highlight.json' }
 const vocabulary = (config = BUILTIN_CONFIG) => buildVocabulary({ config, tool: 'mcp__x__set_scheme', paths })
@@ -151,15 +151,15 @@ describe('schemes', () => {
 })
 
 describe('buildVocabulary', () => {
-  test('lists the fixed roles, every scheme, the tool and both config paths', async () => {
+  test('lists the fixed roles, the default scheme in full, the others by name, the tool and both config paths', async () => {
     const text = vocabulary()
-    expect(text).toContain('- answer = the key point or the answer')
-    expect(text).toContain('- risk = a risk: irreversible, breaks something, security; always with a word cue such as "Risk:"')
-    expect(text).toContain('- skip = detail, safe to skip')
-    for (const id of ['coding', 'research', 'summary', 'explain']) expect(text).toContain(`- ${id}: for `)
-    expect(text).toContain('caveat = a caveat or side effect;')
-    expect(text).toContain('term = a term being defined;')
-    expect(text).toContain('The session starts with `coding`.')
+    expect(text).toContain('- answer = the answer or key point: one phrase, or one short sentence of up to about 20 words.')
+    expect(text).toContain('- risk = irreversible, breaks something, or security: the cue and the danger in one clause')
+    expect(text).toContain('- skip = detail a reader can skip')
+    expect(text).toContain('The session starts with the scheme `coding`')
+    expect(text).toContain('- caveat = a caveat or side effect: {caveat|Caveat:} ...')
+    for (const id of ['research', 'summary', 'explain']) expect(text).toContain(`${id} (`)
+    expect(text).not.toContain('term = a term being defined')
     expect(text).toContain('call mcp__x__set_scheme')
     expect(text).toContain(paths.user)
     expect(text).toContain(paths.project)
@@ -167,56 +167,55 @@ describe('buildVocabulary', () => {
 
   test('names no colors, only meanings', async () => {
     const text = vocabulary()
-    const syntax = text.slice(0, text.indexOf('Config:'))
     for (const color of ['red', 'orange', 'yellow', 'green', 'teal', 'blue', 'purple', 'gray']) {
-      expect(syntax).not.toMatch(new RegExp(`\\b${color}\\b`))
+      expect(text).not.toMatch(new RegExp(`\\b${color}\\b`))
     }
   })
 
-  test('explains the slots and their legend, and leaves the role legend to the terminal', async () => {
+  test('shows the slots and their legend in a whole example', async () => {
     const text = vocabulary()
-    expect(text).toContain('give each a slot, a, b, c, d, and tag every mention of that thing in the reply with it')
-    expect(text).toContain('Legend: {a|Reno} · {b|CUBIC}')
-    expect(text).toContain("the terminal draws a legend of the ones a reply uses, so don't write one")
+    expect(text).toContain('Every mention gets its slot, and a legend opens the reply')
+    expect(text).toContain('Legend: {a|backup.sh} · {b|cleanup.sh}')
+    expect(text.match(/<example>/g)).toHaveLength(3)
   })
 
-  test('states the minimum before the density rules', async () => {
+  test('states the minimum, the short-reply rule and no tags in tables', async () => {
     const text = vocabulary()
-    const minimum = text.indexOf('Every reply longer than about 15 lines marks at least its answer or key point with {answer|...}.')
-    expect(minimum).toBeGreaterThan(-1)
-    expect(text).toContain('Risks, warnings and destructive steps always get {risk|...} with a word cue, whatever the length of the reply.')
-    expect(minimum).toBeLessThan(text.indexOf('How much (density: normal):'))
+    expect(text).toContain('- A reply over about 15 lines marks at least its answer.')
+    expect(text).toContain('- A reply under about 5 lines gets one tag at most: its answer or a risk.')
+    expect(text).toContain('code, inline code, tables, file contents and commit messages stay untagged')
   })
 
   test('gives the rules of the configured density', async () => {
     const at = (density: string) => vocabulary(mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { density } }]).config)
-    expect(at('sparse')).toContain('At most 5 inline tags in one reply (about 1-3 per screen) and at most 3 different tags.')
-    expect(at('sparse')).toContain('Every tag, answer and skip included, holds a short phrase of 2-8 words.')
-    expect(at('sparse')).not.toContain('Span length (binding):')
-    expect(at('normal')).toContain('Good: {rule|Rule of thumb:} duplicate ACKs mean mild congestion. Bad: {rule|Rule of thumb: duplicate ACKs mean mild congestion.}')
-    expect(at('normal')).toContain('An answer is one phrase or at most one sentence (about 20 words)')
-    expect(at('normal')).toContain('About one tag per paragraph or list item that matters, and at most 5 different tags in one reply.')
-    expect(at('rich')).toContain('Tag every mention of each compared thing')
-    expect(at('rich')).toContain('At most 7 different tags in one reply.')
-    for (const density of ['sparse', 'normal', 'rich']) {
-      expect(at(density)).toContain(`How much (density: ${density}):`)
-      expect(at(density)).toContain('Never tag a heading, or anything markdown already marks')
-    }
-    expect(at('normal')).not.toContain('At most 5 inline tags')
+    expect(at('sparse')).toContain('at most 5 tags in the whole reply')
+    expect(at('normal')).toContain('about one tag per paragraph that matters')
+    expect(at('rich')).toContain('tag every mention of the compared things')
+    expect(at('normal')).not.toContain('at most 5 tags in the whole reply')
+  })
+
+  test('a short question is allowed in the role for questions, if the scheme has one', async () => {
+    expect(vocabulary()).toContain('{you|Shall I push it?}')
+    const explain = mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { defaultScheme: 'explain' } }]).config
+    expect(vocabulary(explain)).not.toContain('A short question')
   })
 
   test('drops the color vision rule when colorBlindSafe is off', async () => {
-    const rule = 'a contrast never rests on the tag alone'
+    const rule = 'say a contrast in words too'
     expect(vocabulary()).toContain(rule)
     expect(vocabulary(mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { colorBlindSafe: false } }]).config)).not.toContain(rule)
   })
 
   test('follows the config', async () => {
     const { config } = mergeConfig(BUILTIN_CONFIG, [
-      { path: 'p', data: { defaultScheme: 'research', schemes: { coding: { roles: { mine: { meaning: 'your config', color: 'teal' } } } } } },
+      { path: 'p', data: { defaultScheme: 'coding', schemes: { coding: { roles: { mine: { meaning: 'your config', color: 'teal' } } } } } },
     ])
-    const text = vocabulary(config)
-    expect(text).toContain('The session starts with `research`.')
-    expect(text).toContain('mine = your config')
+    expect(vocabulary(config)).toContain('- mine = your config: {mine|Mine:} ...')
+  })
+
+  test('the roles line for a switch names every role with its meaning', async () => {
+    expect(schemeRolesLine('explain', BUILTIN_CONFIG.schemes.explain!)).toBe(
+      'Scheme: explain. Its roles, each marking a label or a short name: caveat = a caveat or exception; rule = a rule of thumb, or what to do; term = a term being defined; example = an example; simplification = a simplification that isn\'t exactly true.',
+    )
   })
 })

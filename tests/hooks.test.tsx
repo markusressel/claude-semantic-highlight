@@ -57,7 +57,7 @@ test('the command shows the default scheme, switches, and refuses an unknown one
 
   const switched = await highlight($, ' research ')
   expect(switched.text?.split('\n')[0]).toMatch(/^Highlight scheme: research /)
-  expect(switched.context).toEqual(['The person switched the highlight scheme to research. Use its meanings from now on.'])
+  expect(switched.context?.[0]).toMatch(/^The person switched the highlight scheme to research\. Scheme: research\. Its roles, .*weak = weak, mixed or disputed evidence; /)
   expect((await highlight($)).text).toMatch(/^Highlight scheme: research /)
 
   const unknown = await highlight($, 'nope')
@@ -69,7 +69,7 @@ test('the tool switches the scheme', async ($, on) => {
   await $.session.start({ cwd: '/proj', surface: 'terminal', isInteractive: true })
 
   const ran = await $.tool.call({ tool: TOOL, scheme: 'summary' })
-  expect(ran.result).toBe('Scheme: summary.')
+  expect(ran.result).toMatch(/^Scheme: summary\. Its roles, each marking a label or a short name: undecided = an open issue, not decided; /)
   expect((await highlight($)).text).toMatch(/^Highlight scheme: summary /)
 
   const refused = await $.tool.call({ tool: TOOL, scheme: 'nope' })
@@ -88,7 +88,8 @@ test('the vocabulary follows the config files, and problems are logged once', as
     const { sections } = await compose($)
     expect(sections.map(s => s.id)).toEqual(['intro', VOCABULARY_ID])
     const vocabulary = sections.find(s => s.id === VOCABULARY_ID)
-    expect(vocabulary?.text).toContain('The session starts with `research`.')
+    expect(vocabulary?.text).toContain('The session starts with the scheme `research`')
+    expect(vocabulary?.text).toContain('- weak = weak, mixed or disputed evidence: {weak|Weak evidence:} ...')
     expect(vocabulary?.text).toContain(PROJECT)
   }
   expect(logged.length).toBe(2)

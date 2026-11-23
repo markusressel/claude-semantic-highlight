@@ -7,7 +7,7 @@ import { type Block, type Span, parse } from '../src/parse'
 import { type Config, describeScheme, schemeIds } from '../src/schemes'
 import { type StreamState, showDelta, startStream } from '../src/stream'
 import { tagsFor } from '../src/tags'
-import { VOCABULARY_ID, buildVocabulary } from '../src/vocabulary'
+import { VOCABULARY_ID, buildVocabulary, schemeRolesLine } from '../src/vocabulary'
 
 type Elements = ReturnType<EngineInterface['ui']['resolve']>
 
@@ -49,7 +49,7 @@ export const register: Register = (on, options) => {
       name: TOOL_NAME,
       description:
         'Switches the semantic-highlight scheme: what each color means in your replies from now on. ' +
-        'Call it when the kind of conversation changes. The schemes are listed under "Semantic highlighting" in the system prompt.',
+        'Call it when the kind of conversation changes. The schemes are listed under "Semantic highlighting" in the system prompt; the result names the new roles.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -88,7 +88,8 @@ export const register: Register = (on, options) => {
       return { deny: `No scheme named ${JSON.stringify(id)}. Schemes: ${schemeIds(config).join(', ')}.` }
     }
     await chooseScheme($, id)
-    return { result: `Scheme: ${id}.` }
+    // The system prompt lists the default scheme's roles only: the new ones come here.
+    return { result: schemeRolesLine(id, config.schemes[id]!) }
   }).catch(() => ({ deny: 'semantic-highlight: switching the scheme failed.' }))
 
   on('command.run', { command: COMMAND }, async ($, e) => {
@@ -101,7 +102,7 @@ export const register: Register = (on, options) => {
     await chooseScheme($, id)
     return {
       text: describeScheme(config, id),
-      context: [`The person switched the highlight scheme to ${id}. Use its meanings from now on.`],
+      context: [`The person switched the highlight scheme to ${id}. ${schemeRolesLine(id, config.schemes[id]!)}`],
     }
   }).catch(() => ({ text: 'semantic-highlight: the command failed.' }))
 

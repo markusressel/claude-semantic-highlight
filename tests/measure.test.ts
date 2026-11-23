@@ -46,6 +46,7 @@ describe('measure', () => {
       colors: ['yellow', 'blue'],
       longest: 23,
       longestAnswer: 23,
+      longestRisk: 0,
       longestOther: 2,
       answerSentences: 1,
       sentenceSpans: 0,
@@ -122,14 +123,10 @@ describe('limitsBroken', () => {
   test('the vocabulary states the numbers in LIMITS', async () => {
     const at = (density: string) =>
       buildVocabulary({ config: mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { density } }]).config, tool: 't', paths: { user: 'u', project: 'p' } })
-    expect(at('sparse')).toContain(`At most ${LIMITS.sparse.spans} inline tags in one reply`)
-    expect(at('sparse')).toContain(`at most ${LIMITS.sparse.colors} different tags`)
-    expect(at('sparse')).toContain(`2-${LIMITS.sparse.words} words`)
-    expect(at('normal')).toContain(`at most ${LIMITS.normal.colors} different tags in one reply`)
-    expect(at('rich')).toContain(`At most ${LIMITS.rich.colors} different tags in one reply.`)
-    for (const density of ['normal', 'rich'] as const) {
-      expect(at(density)).toContain(`a key phrase of at most ${LIMITS[density].words} words, never a whole sentence`)
-      expect(at(density)).toContain(`at most one sentence (about ${LIMITS[density].answerWords} words), never a paragraph`)
+    expect(at('sparse')).toContain(`at most ${LIMITS.sparse.spans} tags in the whole reply`)
+    for (const density of ['sparse', 'normal', 'rich'] as const) {
+      expect(at(density)).toContain(`a label or a short name (up to ${LIMITS[density].words} words)`)
+      expect(at(density)).toContain(`one clause (up to about ${LIMITS[density].riskWords} words)`)
     }
   })
 
@@ -154,7 +151,7 @@ describe('limitsBroken', () => {
     ].join('\n\n')
     expect(limitsBroken(live, 'normal')).toEqual([
       'a span of 15 words (at most 6)',
-      '5 whole sentence(s) in a tag other than answer or skip',
+      '5 whole sentence(s) in a tag other than answer, risk or skip',
     ])
     const fixed = [
       '{purple|Simplification:} average rate ≈ cwnd / RTT. Real rate is bursty.',
@@ -172,9 +169,18 @@ describe('limitsBroken', () => {
     expect(limitsBroken(live, 'normal', explain)).toEqual([
       'a span of 7 words (at most 6)',
       'an answer of 2 sentences (at most 1)',
-      '1 whole sentence(s) in a tag other than answer or skip',
+      '1 whole sentence(s) in a tag other than answer, risk or skip',
     ])
     expect(limitsBroken('{answer|Restart it.} Then {rule|Rule of thumb:} check the log.', 'normal', explain)).toEqual([])
+  })
+
+  test('a risk is one clause of up to 12 words, and a short question to the person is no sentence', async () => {
+    expect(limitsBroken('{risk|Risk: this deletes every backup older than a week.} Then go.', 'normal')).toEqual([])
+    expect(limitsBroken('{risk|Risk: this deletes every backup older than a week, including the ones on the second disk.}', 'normal')).toEqual([
+      'a risk of 16 words (at most 12)',
+    ])
+    expect(limitsBroken('Done. {you|Shall I push it now?}', 'normal')).toEqual([])
+    expect(limitsBroken('Done. {caveat|Is this really safe?}', 'normal')).toEqual(['1 whole sentence(s) in a tag other than answer, risk or skip'])
   })
 
   test('tags outside the scheme are drawn plain and reported', async () => {

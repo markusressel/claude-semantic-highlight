@@ -64,13 +64,15 @@ const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0
 
 // Words in the vocabulary's examples that an eval prompt must not share (docs/EVALUATION.md, "Overfitting").
 const COMMON = new Set(
-  'about after again also answer because before being between both could does each from have here into just like more most must only other over same should some such than that their them then there these they this those through very what when where which while with would your yours this reply text tags thing things legend label rule thumb risk caveat example point service restart check works'.split(
+  'about after again also answer because before being between both could does each from have here into just like more most must only other over same should some such than that their them then there these they this those through very what when where which while with would your yours this reply text tags thing things legend label rule thumb risk caveat example point service restart check works call full column hand every open image evidence holds version'.split(
     ' ',
   ),
 )
 export function exampleWords(vocabulary: string): Set<string> {
   const words = new Set<string>()
   for (const m of vocabulary.matchAll(/\{[a-z]+\|([^{}]*)\}/g)) {
+    // A label ("Weak evidence:") names a role, not a topic.
+    if (m[1]!.trimEnd().endsWith(':')) continue
     for (const w of m[1]!.toLowerCase().match(/[a-z][a-z0-9-]{3,}/g) ?? []) if (!COMMON.has(w)) words.add(w)
   }
   for (const w of ['tcp', 'reno', 'cubic', 'congestion']) words.add(w)
