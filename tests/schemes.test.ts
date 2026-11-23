@@ -153,7 +153,7 @@ describe('schemes', () => {
 describe('buildVocabulary', () => {
   test('lists the fixed roles, the default scheme in full, the others by name, the tool and both config paths', async () => {
     const text = vocabulary()
-    expect(text).toContain('- answer = the one sentence a reader needs if they read nothing else.')
+    expect(text).toContain('- answer = the one sentence a reader needs if they read nothing else, up to about 25 words.')
     expect(text).toContain('- risk = irreversible, breaks something, or security: the cue and the danger in one clause')
     expect(text).toContain('- skip = detail a reader can skip')
     expect(text).toContain('The session starts with the scheme `coding`')
@@ -198,6 +198,18 @@ describe('buildVocabulary', () => {
     expect(vocabulary()).toContain('{you|Shall I push it?}')
     const explain = mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { defaultScheme: 'explain' } }]).config
     expect(vocabulary(explain)).not.toContain('A short question')
+  })
+
+  test('the trust rules follow the scheme: doubt roles take a whole hedged claim, "Not checked" only after work', async () => {
+    const text = vocabulary()
+    expect(text).toContain('{guess|...} and {caveat|...} cover the whole doubtful claim, one sentence at most')
+    expect(text).toContain('{verified|...} only for what you checked in this session')
+    expect(text).toContain('{caveat|Not checked:}')
+    expect(text).toContain('Never in a short or explanatory answer.')
+    const summary = vocabulary(mergeConfig(BUILTIN_CONFIG, [{ path: 'p', data: { defaultScheme: 'summary' } }]).config)
+    expect(summary).toContain('{opinion|...} cover the whole doubtful claim')
+    expect(summary).not.toContain('{verified|')
+    expect(summary).toContain('or out: Not checked: the Windows path')
   })
 
   test('drops the color vision rule when colorBlindSafe is off', async () => {

@@ -49,6 +49,14 @@ describe('enforce', () => {
     expect(measure(text, BUILTIN_CONFIG, 'coding').colors).toHaveLength(6)
   })
 
+  test('past the color limit, the slots keep their colors before the roles', async () => {
+    const text = '{caveat|1} {verified|2} {a|x} {b|y}'
+    const tags = tagsFor(text, BUILTIN_CONFIG, 'coding')
+    const { colors } = enforce(parse(text, { resolve: tags.resolve }), 'sparse', tags.slotColors)
+    expect([...colors]).toEqual(['teal', 'blue', 'orange'])
+    expect(tags.resolve('a')).toBe('teal')
+  })
+
   test('a section past the color limit keeps its content, without a frame', async () => {
     const { blocks } = drawn('{caveat|1} {verified|2} {you|3}\n\n::: changed\nInside.\n:::', 'sparse')
     expect(blocks.some(b => b.kind === 'section')).toBe(false)
@@ -75,5 +83,20 @@ test('the renderer keeps the limits, and the legend names only the roles drawn',
   expect(await color('e')).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /unverified: an assumption/ })).toBeUndefined()
   expect(await ui.find({ type: 'Text', text: /the person's turn/ })).toBeDefined()
+  await ui.unmount()
+})
+
+test('a role whose color a slot took is drawn plain, and the legend skips it', async $ => {
+  const text = '{caveat|c} {verified|v} {changed|g} {you|y} {guess|u} {a|Reno} {b|CUBIC}'
+  const ui = await $.ui.mount(message(text))
+  const color = async (t: string) => (await ui.find({ type: 'Text', text: new RegExp(`^${t}$`) }))?.props.color
+  expect(await color('Reno')).toBe(PALETTE.purple)
+  expect(await color('CUBIC')).toBe(PALETTE.blue)
+  expect(await color('u')).toBeUndefined()
+  expect(await color('y')).toBeUndefined()
+  expect(await color('c')).toBe(PALETTE.orange)
+  expect(await ui.find({ type: 'Text', text: /unverified: an assumption/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /the person's turn/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /a caveat or side effect/ })).toBeDefined()
   await ui.unmount()
 })

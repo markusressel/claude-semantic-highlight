@@ -155,7 +155,7 @@ export const register: Register = (on, options) => {
     }
 
     // The limits the drawing keeps whatever the model wrote (src/enforce.ts).
-    const drawn = enforce(blocks, config.density)
+    const drawn = enforce(blocks, config.density, tags.slotColors)
     const roles = config.schemes[scheme]!.roles
     const legend = tags.roles.filter(name => drawn.colors.has(roles[name]!.color))
     const ui = $.ui.resolve(e)

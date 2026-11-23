@@ -87,7 +87,7 @@ describe('limitsBroken', () => {
       'a span of 23 words (at most 8)',
       '1 colored heading(s)',
     ])
-    expect(limitsBroken(OVERUSED, 'rich')).toEqual(['an answer of 23 words (at most 20)', '1 colored heading(s)'])
+    expect(limitsBroken(OVERUSED, 'rich')).toEqual(['1 colored heading(s)'])
   })
 
   test('the share of colored words is checked from 80 words on', async () => {
@@ -134,7 +134,7 @@ describe('limitsBroken', () => {
   const OPENING = '{yellow|TCP congestion control stops a sender from overloading the network. The sender keeps a congestion window (cwnd) and infers congestion from loss or delay. It grows cwnd while things look fine and shrinks it when they do not.}'
 
   test('an answer is at most one sentence, never a paragraph', async () => {
-    expect(limitsBroken(OPENING, 'normal')).toEqual(['an answer of 38 words (at most 20)', 'an answer of 3 sentences (at most 1)'])
+    expect(limitsBroken(OPENING, 'normal')).toEqual(['an answer of 38 words (at most 25)', 'an answer of 3 sentences (at most 1)'])
     expect(limitsBroken('{yellow|The sender keeps a congestion window.} It grows it while no loss is seen.', 'normal')).toEqual([])
     expect(limitsBroken('{yellow|CUBIC grows by a cubic function of time. Reno grows linearly.}', 'rich')).toEqual([
       'an answer of 2 sentences (at most 1)',
@@ -149,7 +149,7 @@ describe('limitsBroken', () => {
       '- {orange|Name is misleading. It is "slow" only compared to sending a full window at once.}',
       '- {green|Rule of thumb: dupACKs mean mild congestion.} Packets still flow.',
     ].join('\n\n')
-    expect(limitsBroken(live, 'normal')).toEqual([
+    expect(limitsBroken(live, 'normal', BUILTIN_CONFIG, 'explain')).toEqual([
       'a span of 15 words (at most 6)',
       '5 whole sentence(s) in a tag other than answer, risk or skip',
     ])
@@ -180,7 +180,22 @@ describe('limitsBroken', () => {
       'a risk of 16 words (at most 12)',
     ])
     expect(limitsBroken('Done. {you|Shall I push it now?}', 'normal')).toEqual([])
-    expect(limitsBroken('Done. {caveat|Is this really safe?}', 'normal')).toEqual(['1 whole sentence(s) in a tag other than answer, risk or skip'])
+    expect(limitsBroken('Done. {verified|Is this really safe?}', 'normal')).toEqual(['1 whole sentence(s) in a tag other than answer, risk or skip'])
+  })
+
+  test('a doubt role may hold one whole hedged claim, not two', async () => {
+    const claim = "{guess|I haven't run this, so the flag may be named differently in version 3.}"
+    expect(limitsBroken(`Done. ${claim}`, 'normal')).toEqual([])
+    expect(measure(claim).sentenceSpans).toBe(0)
+    expect(limitsBroken('Done. {caveat|This may break on Windows. The path separator differs there.}', 'normal')).toEqual([
+      'a span of 10 words (at most 6)',
+      '1 whole sentence(s) in a tag other than answer, risk or skip',
+    ])
+    expect(limitsBroken('{weak|One small study found a modest effect on sleep quality.}', 'normal', BUILTIN_CONFIG, 'research')).toEqual([])
+    expect(limitsBroken('{decision|We agreed to ship the new parser in the next release.}', 'normal', BUILTIN_CONFIG, 'summary')).toEqual([
+      'a span of 11 words (at most 6)',
+      '1 whole sentence(s) in a tag other than answer, risk or skip',
+    ])
   })
 
   test('tags outside the scheme are drawn plain and reported', async () => {

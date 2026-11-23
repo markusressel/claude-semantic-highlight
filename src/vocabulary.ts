@@ -14,7 +14,7 @@
 // (src/enforce.ts) rather than spelled out.
 
 import { LIMITS } from './measure'
-import { type Config, type Density, type Scheme, schemeIds } from './schemes'
+import { type Config, DOUBT_ROLES, type Density, type Scheme, schemeIds } from './schemes'
 
 export const VOCABULARY_ID = 'semantic-highlight:vocabulary'
 
@@ -83,6 +83,22 @@ export function buildVocabulary({ config, tool, paths }: VocabularyInput): strin
   const asked = asker === 'you' ? 'Shall I push it?' : 'Does it hold at scale?'
   const question = asker ? `\nA short question (up to ${words} words) may be tagged whole: {${asker}|${asked}}` : ''
 
+  // Trust (docs/RESEARCH.md, round 2, R2.7 points 1-4): color makes a claim
+  // look checked, so the tags follow the grounds the model has. The doubt
+  // roles may cover one whole claim (src/measure.ts exempts them).
+  const has = (name: string) => name in scheme.roles
+  const doubt = DOUBT_ROLES.filter(has)
+  const trust = [
+    `- Tag as answer only what you have grounds for. ${has('guess') ? 'A key point that is a guess goes in {guess|...}, or stays uncolored, and the words say it is a guess.' : 'A key point that is a guess stays uncolored, and the words say it is a guess.'}`,
+    doubt.length > 0
+      ? `- ${doubt.map(n => `{${n}|...}`).join(' and ')} cover the whole doubtful claim, one sentence at most, with a hedge in words (an exception to the label rule): {${doubt[0]}|I haven't run this, so the flag may be named differently}.`
+      : '',
+    has('verified') ? '- {verified|...} only for what you checked in this session, naming the check: {verified|Tests pass} after `npm test`.' : '',
+    `- A reply that did work (edits, commands, a review) or research ends with one line on what you left unchecked or out: ${has('caveat') ? '{caveat|Not checked:}' : 'Not checked:'} the Windows path. Never in a short or explanatory answer.`,
+  ]
+    .filter(Boolean)
+    .join('\n')
+
   return `# Semantic highlighting
 
 The person's terminal draws tags in your replies in color, and the person uses them to scan: the answer, the risks, which things belong together. A tag names a meaning; the terminal picks the color.
@@ -90,13 +106,16 @@ The person's terminal draws tags in your replies in color, and the person uses t
 Syntax: {tag|text} inline (markdown inside works), or a section for a block that must not be missed: a line \`::: tag\`, its markdown, a line \`:::\`. Tags are drawn only in this chat, so code, inline code, tables, file contents and commit messages stay untagged. Other names are drawn as plain text.
 
 Tags in every scheme:
-- answer = the one sentence a reader needs if they read nothing else. Put it first in the reply and keep it short (about 10-15 words), so it is found at a glance; detail goes after it, uncolored.
+- answer = the one sentence a reader needs if they read nothing else, up to about ${LIMITS[config.density].answerWords} words. Put it first in the reply; detail goes after it, uncolored.
 - risk = irreversible, breaks something, or security: the cue and the danger in one clause (up to about ${LIMITS[config.density].riskWords} words), early, in every reply that has one: {risk|Risk: this deletes the old backups}.
 - skip = detail a reader can skip; the only tag that may cover whole sentences.
 - a, b, c, d = compared things. Whenever a reply compares or contrasts 2-4 things (two approaches, two tools, two keywords, an old and a new value, file X and file Y), give each a slot. Every mention gets its slot, and a legend opens the reply: Legend: {a|old limit} · {b|new limit}.
 
 The session starts with the scheme \`${id}\` (${scheme.description}). Its roles mark a label or a short name (up to ${words} words), so the eye finds it and the sentence after it reads normally:
 ${roles}${pair}${question}
+
+Trust: color makes a claim look checked, so tags follow your grounds.
+${trust}
 
 How much:
 - A reply over about 15 lines marks at least its answer.

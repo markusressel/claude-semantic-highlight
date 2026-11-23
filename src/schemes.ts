@@ -24,6 +24,13 @@ export const FIXED_ROLE_NAMES = Object.keys(FIXED_ROLES) as FixedRole[]
 /** The neutral tags for compared things, given free colors by the renderer. */
 export const SLOTS = ['a', 'b', 'c', 'd'] as const
 
+/**
+ * Roles that mark doubt. They may cover one whole doubtful claim, with its
+ * hedge in words, rather than a label (src/vocabulary.ts, Trust); measure.ts
+ * exempts them from the whole-sentence and span-length rules up to one sentence.
+ */
+export const DOUBT_ROLES = ['guess', 'caveat', 'weak', 'question', 'opinion']
+
 /** The colors of the fixed roles. */
 const FIXED_COLOR_SET = new Set<string>(Object.values(FIXED_ROLES).map(r => r.color))
 

@@ -26,12 +26,22 @@ describe('tagsFor', () => {
   })
 
   test('slots past the free colors, and roles of other schemes, are drawn plain', async () => {
-    const text = '{caveat|1} {verified|2} {changed|3} {you|4} {a|x} {rule|y}'
+    const text = '{orange|1} {green|2} {teal|3} {blue|4} {a|x} {b|y} {rule|z}'
     const tags = tagsFor(text, BUILTIN_CONFIG, 'coding')
     expect(tags.resolve('a')).toBe('purple')
     expect(tags.resolve('b')).toBe(null)
     expect(tags.resolve('rule')).toBe(null)
-    expect(tags.invalid).toEqual(['rule'])
+    expect(tags.invalid).toEqual(['b', 'rule'])
+  })
+
+  test('slots take a color before the roles: the role used last yields its color and is drawn plain', async () => {
+    const text = '{caveat|1} {verified|2} {changed|3} {you|4} {a|x} {b|y} {c|z}'
+    const tags = tagsFor(text, BUILTIN_CONFIG, 'coding')
+    expect([tags.resolve('a'), tags.resolve('b'), tags.resolve('c')]).toEqual(['purple', 'blue', 'teal'])
+    expect(tags.evicted).toEqual(['you', 'changed'])
+    expect([tags.resolve('you'), tags.resolve('changed'), tags.resolve('caveat')]).toEqual([null, null, 'orange'])
+    expect(tags.roles).toEqual(['caveat', 'verified'])
+    expect([...tags.slotColors]).toEqual(['purple', 'blue', 'teal'])
   })
 
   test('color names still draw, and unknown names are no tag', async () => {
