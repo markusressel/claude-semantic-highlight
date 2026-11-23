@@ -6,8 +6,8 @@ Status: prototype, not published.
 
 ## How it works
 
-1. **Vocabulary.** A `prompt.compose` hook adds a section to the system prompt. It teaches the syntax, lists the schemes with their meanings, and gives the rules for using them (`src/vocabulary.ts`).
-2. **Schemes.** The active scheme is kept for the session. The model switches it with the tool `mcp__semantic-highlight__set_scheme`, and you switch it with `/highlight` (see below).
+1. **Vocabulary.** A `prompt.compose` hook adds a section to the system prompt. It teaches the syntax, lists the default scheme's roles and the other schemes by name, and gives the rules for using them, with a few whole examples (`src/vocabulary.ts`). Trust rules come with it: an answer only with grounds, a guess or caveat covers the whole doubtful claim with a hedge in words, `verified` only for a check run in the session, and after work or research one "Not checked:" line on what was left out.
+2. **Schemes.** The active scheme is kept for the session. The model switches it with the tool `mcp__semantic-highlight__set_scheme`, whose result names the new scheme's roles, and you switch it with `/highlight` (see below).
 3. **Renderer.** A `ui.render` hook on `AssistantMessage` parses the reply (`src/parse.ts`) and draws it:
    - Blocks without tags are left to Claude Code's own renderer, untouched.
    - Sections become a native `Markdown` inside a colored frame.

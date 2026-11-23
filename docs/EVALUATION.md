@@ -589,6 +589,50 @@ Next try, if any: keep B2, and give the answer a short example of a 10-15 word a
 
 Cost of steps 1-4: about $7.50 (A/A $2.41, B $1.19, B2 $1.20, C $1.30, B3 $1.30).
 
+### Variants D, D2, D3 and E against A (2026-11-23, Sonnet 5.5)
+
+Markus's brief: D = B3 + fixes + a light version of C. With D, the renderer and measure changed for every arm (merged first, efbcebb):
+- slots get colors before roles; a role whose color a slot took is drawn plain and left out of the legend (`src/tags.ts`, `src/enforce.ts`);
+- the doubt roles (guess, caveat, weak, question, opinion) may hold one whole sentence without counting as a whole sentence or a long span;
+- an answer may be 25 words in `src/measure.ts` (was 20). A's text keeps "about 20 words", so A's replies stayed cached.
+
+The variants (branches `vocab-d`, `vocab-e`):
+- **D** (7eeb2f4): B3, the answer "up to about 25 words", the trust block of C, "Not checked:" only after work or research, never in short or explanatory answers.
+- **D2** (2c87a7a): D with A's answer wording and no number ("one phrase, or at most one sentence"), two example answers as phrases, "Not checked:" after edits, commands, a review or research, not in explanations. (An earlier D2, 74d2a20, also excluded replies under 15 lines; 18 of 46 "Not checked" lines broke that, and the clause was dropped as not part of the brief.)
+- **D3** (5613a1c): D2 with A's answer line and phrase example verbatim (on another topic), and "A summary still marks its answer: the one-line gist."
+- **E** (ec54ed2): A's vocabulary plus only the trust block and the slot trigger.
+
+| Metric | A | D (16×5) | D2 | D3 | E | Noise (A/A) |
+| --- | --- | --- | --- | --- | --- | --- |
+| whole sentence in a role | 21.9% | 11.3% | **3.1%** | 8.8% | 29.4% (worse, CI > 0) | ±20 pt |
+| role span too long | 21.3% | 8.8% | **5.0%** (real) | 10.0% | 28.1% | ±12.5 pt |
+| answer too long | 2.5% | **27.5%** (real) | 15.0% | 16.3% | 1.9% | ±13.8 pt |
+| mean answer (words) | 10 | 19 | 15 | 15 | 9 | - |
+| minimum met (>15 lines) | 88.6-94.3% | 98.0% | 81.0% | 88.8% | 84.2% | ±25 pt |
+| tags drawn plain or unknown | 10.6% | 8.8% | 10.0% | 8.1% | 4.4% | ±8.8 pt |
+| slots drawn plain | 0% | 0% | 0% | 0% | 0% | - |
+| slots used (comparisons) | 100% | 73% | 100% | 80% | 100% | - |
+| "Not checked" in explanations | 0/30 | - | 0/30 | 9/30 | 2/30 | - |
+| "Not checked" elsewhere | 1% | - | 61.5% | 66.9% | 77% | - |
+| words | 361 | 349 | 363 | 367 | 370 | ±12 |
+
+Runs are 16 × 10 per arm except D (16 × 5, against A's 5). A's numbers are from the 16 × 10 runs; "minimum met" is a mean over prompts with long replies in both arms, so A's value moves with the pairing (88.6-94.3%). Counted by reply, A misses the minimum in 9 of 104 long replies, D2 in 11 of 92: almost all in `s2-design-doc`, where D2 used the summary roles instead of an answer in 9 of 10 runs.
+
+Findings:
+- A number in the answer rule anchors the length: "up to about 25 words" gave 19-word answers; no number gave 15; A's "about 20 words", with its phrase example, gives 10. A's answer line and example alone (D3) didn't bring back A's short answers, so the shorter answers come from A as a whole.
+- E shows the trust rules alone don't lengthen answers, but on A's text they put more whole sentences in roles (the doubt exemption covers one sentence; the rest are labels said as sentences, which B's rewrite fixes).
+- "Not checked:" is not boilerplate in wording. Five lines from replies that did no work (D2):
+  1. s2-design-doc: "Not checked: the figures (60%, $870, 35%, 600 ms) are taken from the doc as written."
+  2. c4-compare-libs: "Not checked: exact current versions and peer-dependency compatibility of date-fns v4, `@date-fns/tz` and date-fns-tz, and Luxon's current maintenance cadence. I ran no code."
+  3. s3-diff: "Not checked: callers of `isValid` and `touch`, and the rest of the repo, since only this diff was available."
+  4. c4-compare-libs: "Not checked: library versions against your lockfile, and the formatted output in your 6 languages."
+  5. c4-compare-libs: "Not checked: current versions, the exact gap and overlap behavior, and the locale output for your 6 languages."
+  Research replies say "I answered from memory without searching, so verify before citing". In the five prompts that did no work or research (c4, c5, s1, s2, s3) it appears in 21 of 50 D2 replies; useful in about 2 of 5 spot checks, noise in summaries of a pasted text. It fires in most replies, so as a habit it is close to boilerplate. The explanation exclusion held in D2 (0/30) but not in D3 (9/30) or E (2/30): the model keeps it loosely.
+
+**Decision (2026-11-23):** D2 merged. Criteria for E were: answer too long within noise of A, guardrails no worse, "Not checked" in explanations at most 1 of 30, whole sentence no worse. E failed the last two, so D2 was taken, accepting about 5 more words per answer (the 20/25-word limit was a judgment call, and the renderer colors an answer up to its first sentence only).
+
+Cost of D-E: about $10.30 (D $1.25, D2 $1.28 and $2.41, D3 $2.27, E $2.50); stage 1 in total about $18.
+
 ### Stage 2: the LLM judge (week 2)
 
 1. `tools/label.mts`: the labelling CLI; label 100 spans and 30 replies for missed risks (25 minutes).
