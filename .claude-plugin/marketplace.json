@@ -1,6 +1,6 @@
 {
   "name": "semantic-highlight-dev",
-  "description": "Development marketplace for semantic-highlight, read from this repository folder.",
+  "description": "The semantic-highlight mod, from this repository (or a local checkout of it).",
   "owner": {
     "name": "Markus Ressel"
   },
