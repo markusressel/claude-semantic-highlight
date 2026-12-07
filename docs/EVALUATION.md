@@ -540,7 +540,7 @@ B follows docs/RESEARCH-MODELS.md and the first round of `tools/usage.mts` on re
 - the config in one line. The system prompt lists the default scheme's roles only; `set_scheme` and `/highlight` return the new scheme's roles.
 - About 630 words instead of 1,010.
 
-It lives on the branch `vocab-b` (3299e86), **not adopted**.
+It was on the branch `vocab-b` (3299e86, in `main`'s history), **not adopted**.
 
 `src/measure.ts` changed for both arms: a risk is held to 12 words (not 6) and is no "whole sentence"; a question of up to 6 words in `you` or `question` is no whole sentence. The A/A run was measured again with it, and its noise floor is the one below.
 
@@ -582,7 +582,7 @@ Next try, if any: keep B2, and give the answer a short example of a 10-15 word a
 - Slots drawn plain in 12 replies: B's replies use more roles, which take the free colors before the slots get any. A rendering question as much as a vocabulary one: the slots could take precedence over roles, or the color limit could count roles first.
 - Not adopted. Answer length is the open problem of B; the renderer already colors only the first sentence, so what is left is long single sentences.
 
-**C** = B2 plus the trust rules of docs/RESEARCH.md R2.7 (branch `vocab-c`, 2595042). It changes what replies say, so Markus decides.
+**C** = B2 plus the trust rules of docs/RESEARCH.md R2.7 (branch `vocab-c`, not kept: the branches of variants not adopted were deleted when the repository was published, and the description here is all that is left). It changes what replies say, so Markus decides.
 - A "Not checked:" line in 31 of 80 replies (0 in B2), most "answered from memory, not a fresh search" or "reviewed only the pasted diff". Useful in research replies, noise in the short consensus reply.
 - Doubt spans that hold a whole claim: 3 to 31, as asked. measure.ts counts them as whole sentences, so "whole sentence in a role" rises from 8.8% to 32.5% and "role span too long" from 16% to 39%. Adopting C means exempting guess and caveat claims in measure.ts.
 - Words 353 to 359, output tokens +54: no growth (both noise). Minimum met 93% to 98%.
@@ -597,11 +597,11 @@ Markus's brief: D = B3 + fixes + a light version of C. With D, the renderer and 
 - the doubt roles (guess, caveat, weak, question, opinion) may hold one whole sentence without counting as a whole sentence or a long span;
 - an answer may be 25 words in `src/measure.ts` (was 20). A's text keeps "about 20 words", so A's replies stayed cached.
 
-The variants (branches `vocab-d`, `vocab-e`):
+The variants (branches `vocab-d`, `vocab-e`; D, D2 and their commits are in `main`'s history, D3 and E were not kept):
 - **D** (9569de6): B3, the answer "up to about 25 words", the trust block of C, "Not checked:" only after work or research, never in short or explanatory answers.
 - **D2** (b774689): D with A's answer wording and no number ("one phrase, or at most one sentence"), two example answers as phrases, "Not checked:" after edits, commands, a review or research, not in explanations. (An earlier D2, 9f04250, also excluded replies under 15 lines; 18 of 46 "Not checked" lines broke that, and the clause was dropped as not part of the brief.)
-- **D3** (603cc84): D2 with A's answer line and phrase example verbatim (on another topic), and "A summary still marks its answer: the one-line gist."
-- **E** (2b312a4): A's vocabulary plus only the trust block and the slot trigger.
+- **D3**: D2 with A's answer line and phrase example verbatim (on another topic), and "A summary still marks its answer: the one-line gist."
+- **E**: A's vocabulary plus only the trust block and the slot trigger.
 
 | Metric | A | D (16×5) | D2 | D3 | E | Noise (A/A) |
 | --- | --- | --- | --- | --- | --- | --- |
