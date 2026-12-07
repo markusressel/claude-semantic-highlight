@@ -5,7 +5,8 @@ the vocabulary, the schemes or the palette on evidence, not on a feeling after t
 
 Related documents, not repeated here:
 
-- `docs/USAGE.md`: what the model does in real transcripts (`tools/usage.mts`). Layer 4 below builds on it.
+- `tools/usage.mts`: what the model does in real transcripts. Layer 4 below builds on it. Its first round quoted
+  private sessions, so its write-up is not in the repository; the numbers used here are quoted where they are used.
 - `docs/RESEARCH.md`: the reading science, and the section on AI-generated highlighting.
 - `docs/RESEARCH-MODELS.md`: model capability and token cost of the vocabulary.
 
@@ -180,7 +181,7 @@ How many runs:
 
 - Pilot variance within one prompt (Opus, 3 runs): colored share 5.8%, 8.1% and 12.6% (SD about 3.5 points); colors
   5, 6 and 7; spans 10, 11 and 13.
-- A yes/no metric near 50% (the pilot's "broken" rate was 100%, the real transcripts' 68%, `docs/USAGE.md`) with n
+- A yes/no metric near 50% (the pilot's "broken" rate was 100%, the real transcripts' 68%, `tools/usage.mts`) with n
   replies per arm can detect a change of about 2.8 × √(2 × 0.25 / n) at α = 0.05 and 80% power:
   - n = 48 (16 prompts × 3 runs): about 29 points;
   - n = 80 (16 × 5): about 22 points;
@@ -508,7 +509,7 @@ Estimated work: 1-2 days for the prompts and the three tools.
 - The topic check found "service" in the vocabulary's examples; generic words like it are on an ignore list in `tools/eval.mts`.
 - **Tags in table cells** (the open question): `src/measure.ts` counts them as the renderer colors them, since both use `parse()`. But the renderer draws a table with a tag in it as plain lines (the `| --- |` row shows), not as a table. `measure()` now reports such rows as `tableTags`, and the report as "tags in a table". 2.5-3.8% of replies in the A/A run. Fixed after the run: a table is now drawn natively with its tags removed.
 
-**A/A on Sonnet 5.5** (16 × 5 per arm, the vocabulary of a198a01, `normal`, `colorBlindSafe: false`; $2.41 for 160 replies, about $0.015 each, far below the estimate):
+**A/A on Sonnet 5.5** (16 × 5 per arm, the vocabulary of eb89828, `normal`, `colorBlindSafe: false`; $2.41 for 160 replies, about $0.015 each, far below the estimate):
 
 | Metric | Arm A | Arm B | 95% CI of the difference (noise floor) |
 | --- | --- | --- | --- |
@@ -530,7 +531,7 @@ Estimated work: 1-2 days for the prompts and the three tools.
 
 ### Variant B against A (2026-11-23, Sonnet 5.5, 16 × 5)
 
-B follows docs/RESEARCH-MODELS.md and docs/USAGE.md:
+B follows docs/RESEARCH-MODELS.md and the first round of `tools/usage.mts` on real transcripts:
 - three whole examples on other topics (a full disk, two cron jobs, a short reply);
 - rules said positively, with their reasons;
 - roles as labels, with a good/bad pair; a short question allowed in `you`/`question`;
@@ -539,7 +540,7 @@ B follows docs/RESEARCH-MODELS.md and docs/USAGE.md:
 - the config in one line. The system prompt lists the default scheme's roles only; `set_scheme` and `/highlight` return the new scheme's roles.
 - About 630 words instead of 1,010.
 
-It lives on the branch `vocab-b` (ade974e), **not adopted**.
+It lives on the branch `vocab-b` (3299e86), **not adopted**.
 
 `src/measure.ts` changed for both arms: a risk is held to 12 words (not 6) and is no "whole sentence"; a question of up to 6 words in `you` or `question` is no whole sentence. The A/A run was measured again with it, and its noise floor is the one below.
 
@@ -566,7 +567,7 @@ Next try, if any: keep B2, and give the answer a short example of a 10-15 word a
 
 ### Variant B3 against A, and C against B2 (2026-11-23, Sonnet 5.5, 16 × 5)
 
-**B3** = B2 with the answer as "the one sentence a reader needs if they read nothing else", first in the reply, about 10-15 words, detail after it uncolored; the example answers are one short sentence each (branch `vocab-b`, 921c826).
+**B3** = B2 with the answer as "the one sentence a reader needs if they read nothing else", first in the reply, about 10-15 words, detail after it uncolored; the example answers are one short sentence each (branch `vocab-b`, 2a5bdb1).
 
 | Metric | A | B2 | B3 | Noise (A/A) |
 | --- | --- | --- | --- | --- |
@@ -581,7 +582,7 @@ Next try, if any: keep B2, and give the answer a short example of a 10-15 word a
 - Slots drawn plain in 12 replies: B's replies use more roles, which take the free colors before the slots get any. A rendering question as much as a vocabulary one: the slots could take precedence over roles, or the color limit could count roles first.
 - Not adopted. Answer length is the open problem of B; the renderer already colors only the first sentence, so what is left is long single sentences.
 
-**C** = B2 plus the trust rules of docs/RESEARCH.md R2.7 (branch `vocab-c`, 35b682e). It changes what replies say, so Markus decides.
+**C** = B2 plus the trust rules of docs/RESEARCH.md R2.7 (branch `vocab-c`, 2595042). It changes what replies say, so Markus decides.
 - A "Not checked:" line in 31 of 80 replies (0 in B2), most "answered from memory, not a fresh search" or "reviewed only the pasted diff". Useful in research replies, noise in the short consensus reply.
 - Doubt spans that hold a whole claim: 3 to 31, as asked. measure.ts counts them as whole sentences, so "whole sentence in a role" rises from 8.8% to 32.5% and "role span too long" from 16% to 39%. Adopting C means exempting guess and caveat claims in measure.ts.
 - Words 353 to 359, output tokens +54: no growth (both noise). Minimum met 93% to 98%.
@@ -591,16 +592,16 @@ Cost of steps 1-4: about $7.50 (A/A $2.41, B $1.19, B2 $1.20, C $1.30, B3 $1.30)
 
 ### Variants D, D2, D3 and E against A (2026-11-23, Sonnet 5.5)
 
-Markus's brief: D = B3 + fixes + a light version of C. With D, the renderer and measure changed for every arm (merged first, efbcebb):
+Markus's brief: D = B3 + fixes + a light version of C. With D, the renderer and measure changed for every arm (merged first, a423f99):
 - slots get colors before roles; a role whose color a slot took is drawn plain and left out of the legend (`src/tags.ts`, `src/enforce.ts`);
 - the doubt roles (guess, caveat, weak, question, opinion) may hold one whole sentence without counting as a whole sentence or a long span;
 - an answer may be 25 words in `src/measure.ts` (was 20). A's text keeps "about 20 words", so A's replies stayed cached.
 
 The variants (branches `vocab-d`, `vocab-e`):
-- **D** (7eeb2f4): B3, the answer "up to about 25 words", the trust block of C, "Not checked:" only after work or research, never in short or explanatory answers.
-- **D2** (2c87a7a): D with A's answer wording and no number ("one phrase, or at most one sentence"), two example answers as phrases, "Not checked:" after edits, commands, a review or research, not in explanations. (An earlier D2, 74d2a20, also excluded replies under 15 lines; 18 of 46 "Not checked" lines broke that, and the clause was dropped as not part of the brief.)
-- **D3** (5613a1c): D2 with A's answer line and phrase example verbatim (on another topic), and "A summary still marks its answer: the one-line gist."
-- **E** (ec54ed2): A's vocabulary plus only the trust block and the slot trigger.
+- **D** (9569de6): B3, the answer "up to about 25 words", the trust block of C, "Not checked:" only after work or research, never in short or explanatory answers.
+- **D2** (b774689): D with A's answer wording and no number ("one phrase, or at most one sentence"), two example answers as phrases, "Not checked:" after edits, commands, a review or research, not in explanations. (An earlier D2, 9f04250, also excluded replies under 15 lines; 18 of 46 "Not checked" lines broke that, and the clause was dropped as not part of the brief.)
+- **D3** (603cc84): D2 with A's answer line and phrase example verbatim (on another topic), and "A summary still marks its answer: the one-line gist."
+- **E** (2b312a4): A's vocabulary plus only the trust block and the slot trigger.
 
 | Metric | A | D (16×5) | D2 | D3 | E | Noise (A/A) |
 | --- | --- | --- | --- | --- | --- | --- |

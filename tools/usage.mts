@@ -1,4 +1,4 @@
-// Measures how the mod is used in real transcripts (docs/USAGE.md).
+// Measures how the mod is used in real transcripts.
 // Reads ~/.claude/projects/*/*.jsonl, takes each assistant text block as one
 // reply, follows the scheme in effect (set_scheme calls and /highlight), and
 // runs src/measure.ts on it. Not part of the mod.
