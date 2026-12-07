@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { parse, parseInline } from '../src/parse'
+import { codeSpanAt, parse, parseInline, stripInlineTags } from '../src/parse'
 
 describe('parse', () => {
   test('text without tags stays one markdown block', async () => {
@@ -92,5 +92,57 @@ describe('parseInline', () => {
 
   test('an unclosed tag stays literal', async () => {
     expect(parseInline('{blue|half')).toEqual([{ text: '{blue|half' }])
+  })
+})
+
+describe('code spans with several backticks', () => {
+  test('a double-backtick span holds a single backtick', async () => {
+    expect(parseInline('``a`b``')).toEqual([{ code: true, text: 'a`b' }])
+  })
+
+  test('one space on each side is stripped, so a span can show a fence', async () => {
+    expect(parseInline('Open with ```` ```shell ```` here.')).toEqual([
+      { text: 'Open with ' },
+      { code: true, text: '```shell' },
+      { text: ' here.' },
+    ])
+    expect(codeSpanAt('`` ` ``', 0)).toEqual({ end: 7, content: '`' })
+    expect(codeSpanAt('`  `', 0)).toEqual({ end: 4, content: '  ' })
+  })
+
+  test('a run closes only at a run of the same length', async () => {
+    expect(parseInline('``a```b``')).toEqual([{ code: true, text: 'a```b' }])
+  })
+
+  test('an unmatched run is literal text, and tags after it still work', async () => {
+    expect(parseInline('``` {red|x}')).toEqual([{ text: '``` ' }, { color: 'red', text: 'x' }])
+    expect(parseInline('```x`` {red|y}')).toEqual([{ text: '```x`` ' }, { color: 'red', text: 'y' }])
+  })
+
+  test('a tag right after a multi-backtick span is drawn', async () => {
+    const line = 'Use ```` ``` ```` to {answer|close} it.'
+    expect(parse(line, { resolve: name => (name === 'answer' ? 'yellow' : undefined) })).toEqual([
+      { kind: 'paragraph', lines: [{ prefix: '', isHeading: false, spans: [
+        { text: 'Use ' },
+        { code: true, text: '```' },
+        { text: ' to ' },
+        { color: 'yellow', text: 'close' },
+        { text: ' it.' },
+      ] }] },
+    ])
+    expect(stripInlineTags('Use ```` ``` ```` to {red|close} it.')).toBe('Use ```` ``` ```` to close it.')
+  })
+
+  test('tags inside a multi-backtick span stay literal', async () => {
+    const text = 'Write ``{red|x}`` with ` inside.'
+    expect(parse(text)).toEqual([{ kind: 'markdown', text }])
+    expect(stripInlineTags('``a`{red|x}`` {red|y}')).toBe('``a`{red|x}`` y')
+  })
+
+  test('a closing brace inside a span does not close the tag', async () => {
+    expect(parseInline('{red|see ``a}`b``}')).toEqual([
+      { color: 'red', text: 'see ' },
+      { color: 'red', code: true, text: 'a}`b' },
+    ])
   })
 })

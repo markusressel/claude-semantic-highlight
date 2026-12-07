@@ -13,7 +13,7 @@
 // - Any other name is no tag: its braces stay as written.
 
 import { type ColorName, isColorName } from './palette'
-import { FENCE, type Resolve, SECTION_OPEN } from './parse'
+import { FENCE, type Resolve, SECTION_OPEN, withoutCodeSpans } from './parse'
 import { type Config, FIXED_ROLES, FREE_COLORS, SLOTS, isReservedName, schemeRoles } from './schemes'
 
 const NAME_IN_TAG = /\{([a-z]+)\|/g
@@ -48,7 +48,7 @@ export function namesUsed(text: string): string[] {
     }
     const section = SECTION_OPEN.exec(line)
     if (section) names.add(section[1]!)
-    for (const m of line.replace(/`[^`]*`/g, '').matchAll(NAME_IN_TAG)) names.add(m[1]!)
+    for (const m of withoutCodeSpans(line).matchAll(NAME_IN_TAG)) names.add(m[1]!)
   }
   return [...names]
 }

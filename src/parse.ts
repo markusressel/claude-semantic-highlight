@@ -186,8 +186,53 @@ function findSectionEnd(lines: string[], from: number): number {
   return lines.length
 }
 
+/**
+ * The code span opened by the backtick run at `i` (CommonMark): the run of N
+ * backticks closes at the next run of exactly N. The content loses one
+ * leading and one trailing space when it has both and isn't all spaces.
+ * Without a closing run, the opening run is literal text: `content` is null
+ * and `end` is past the run. `end` is the index after the span or run.
+ */
+export function codeSpanAt(text: string, i: number): { end: number; content: string | null } {
+  let open = i
+  while (text[open] === '`') open++
+  const n = open - i
+  for (let j = open; j < text.length; ) {
+    if (text[j] !== '`') {
+      j++
+      continue
+    }
+    let k = j
+    while (text[k] === '`') k++
+    if (k - j === n) {
+      let content = text.slice(open, j)
+      if (content.length > 1 && content.startsWith(' ') && content.endsWith(' ') && content.trim() !== '') {
+        content = content.slice(1, -1)
+      }
+      return { end: k, content }
+    }
+    j = k
+  }
+  return { end: open, content: null }
+}
+
+/** The line without its code spans; backtick runs without a closing run stay. */
+export function withoutCodeSpans(line: string): string {
+  let out = ''
+  for (let i = 0; i < line.length; ) {
+    if (line[i] === '`') {
+      const span = codeSpanAt(line, i)
+      if (span.content === null) out += line.slice(i, span.end)
+      i = span.end
+      continue
+    }
+    out += line[i++]
+  }
+  return out
+}
+
 function hasInlineTag(line: string, resolve: Resolve): boolean {
-  const outsideCode = line.replace(/`[^`]*`/g, '')
+  const outsideCode = withoutCodeSpans(line)
   for (const m of outsideCode.matchAll(INLINE_TAG)) {
     if (resolve(m[1]!) !== undefined && outsideCode.indexOf('}', m.index) !== -1) return true
   }
@@ -227,14 +272,13 @@ export function parseInline(text: string, style: Style = {}, resolve: Resolve = 
   while (i < text.length) {
     const rest = text.slice(i)
 
-    // `code`: content taken literally
+    // `code`, or ``code`` with backticks inside: content taken literally
     if (rest[0] === '`') {
-      const end = text.indexOf('`', i + 1)
-      if (end !== -1) {
-        push({ ...style, code: true, text: text.slice(i + 1, end) })
-        i = end + 1
-        continue
-      }
+      const span = codeSpanAt(text, i)
+      if (span.content !== null) push({ ...style, code: true, text: span.content })
+      else plain += text.slice(i, span.end)
+      i = span.end
+      continue
     }
 
     // {tag|...}
@@ -318,12 +362,10 @@ export function replaceInlineTags(
   let i = 0
   while (i < line.length) {
     if (line[i] === '`') {
-      const end = line.indexOf('`', i + 1)
-      if (end !== -1) {
-        out += line.slice(i, end + 1)
-        i = end + 1
-        continue
-      }
+      const span = codeSpanAt(line, i)
+      out += line.slice(i, span.end)
+      i = span.end
+      continue
     }
     const tag = /^\{([a-z]+)\|/.exec(line.slice(i))
     const color = tag ? resolve(tag[1]!) : undefined
@@ -347,11 +389,8 @@ function findClose(text: string, from: number, close: string): number {
   for (let i = from; i < text.length; i++) {
     const c = text[i]
     if (c === '`') {
-      const end = text.indexOf('`', i + 1)
-      if (end !== -1) {
-        i = end
-        continue
-      }
+      i = codeSpanAt(text, i).end - 1
+      continue
     }
     if (c === '{') depth++
     else if (c === close) {

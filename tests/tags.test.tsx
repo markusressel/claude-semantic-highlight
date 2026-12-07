@@ -62,6 +62,7 @@ describe('tagsFor', () => {
 
   test('names in code are not used', async () => {
     expect(namesUsed('{a|x} `{b|y}`\n```\n{c|z}\n```\n::: risk\n:::')).toEqual(['a', 'risk'])
+    expect(namesUsed('{a|x} ``{b|y}`` ```` ``` ```` {c|z}')).toEqual(['a', 'c'])
   })
 })
 
